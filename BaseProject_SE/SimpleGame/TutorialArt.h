@@ -819,6 +819,11 @@ inline void DrawWorld()
             EntranceMarker("world/park-entrance", target, BuildingEntryRange,
                            "별빛 중앙공원 입구", "공원으로 이동 [E]");
         }
+        else if (destination == 5)
+        {
+            EntranceMarker("world/subway-entrance", target, BuildingEntryRange,
+                           "별빛역 입구", "마지막 열차 조사 [E]");
+        }
         else
         {
             BuildingObjectiveLabel("world/mia-quest-goal", building, target, "별빛 쇼핑몰 [E]");

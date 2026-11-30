@@ -1,0 +1,12 @@
+{
+  "source": "BlackConductor_Boss.blend",
+  "source_sha256": "f131b88aeefe76cd6b42021c60669dd9c3c059da55bbde66207c02c3d6807f02",
+  "clips": [
+    "Idle",
+    "Attack",
+    "Electric_Attack"
+  ],
+  "directions": 8,
+  "mesh_count": 24,
+  "bytes": 2234564
+}

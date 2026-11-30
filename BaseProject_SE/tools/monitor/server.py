@@ -1,17 +1,57 @@
-"""Read-only loopback JSON bridge. No third-party packages, no game control API."""
+"""Loopback JSON monitor with explicit local game progression controls."""
 import argparse
 import json
 import os
+import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
 SNAPSHOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Emberwick" / "world_monitor.json"
+COMMAND = SNAPSHOT.with_name("world_monitor_command.txt")
 MAX_BYTES = 2 * 1024 * 1024
+QUESTS = {"prologue", "main1", "main2", "mia", "park", "after_park",
+          "subway", "after_subway"}
 
 
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != "/api/control" or self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}" or self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+            self.reply_json(403, {"error": "모니터 창에서만 조작할 수 있습니다."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if self.headers.get("Content-Type") != "application/json" or not 0 < length <= 256:
+                raise ValueError("잘못된 요청입니다.")
+            request = json.loads(self.rfile.read(length))
+            if not isinstance(request, dict) or set(request) != {"session_id", "action", "value"}:
+                raise ValueError("잘못된 요청입니다.")
+            with SNAPSHOT.open("rb") as source:
+                state = json.load(source)
+            if str(request["session_id"]) != str(state.get("session_id")) or time.time() * 1000 - state["timestamp_ms"] > 5000:
+                raise ValueError("실행 중인 게임과 연결한 뒤 다시 시도하세요.")
+            action, value = request["action"], request["value"]
+            if action == "level" and type(value) is int and 1 <= value <= 30:
+                pass
+            elif action == "gold" and type(value) is int and 0 <= value <= 1_000_000:
+                pass
+            elif action in ("health_potions", "mana_potions") and type(value) is int and 0 <= value <= 99:
+                pass
+            elif action == "quest" and isinstance(value, str) and value in QUESTS:
+                pass
+            else:
+                raise ValueError("허용되지 않은 레벨, 퀘스트 또는 보유량입니다.")
+            if COMMAND.exists():
+                raise ValueError("이전 요청 처리 중입니다. 잠시 후 다시 시도하세요.")
+            command_id = time.time_ns()
+            temporary = COMMAND.with_suffix(".tmp")
+            temporary.write_text(f"{command_id} {state['session_id']} {action} {value}\n", encoding="ascii")
+            temporary.replace(COMMAND)
+            self.reply_json(202, {"command_id": str(command_id)})
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
+            self.reply_json(400, {"error": str(error)})
+
     def do_GET(self):
         # Fixed allowlist: no arbitrary filesystem reads or directory browsing.
         route = self.path.split("?", 1)[0]

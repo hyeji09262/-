@@ -65,6 +65,7 @@ class Renderer
     void DrawSolidRect(float x, float y, float z, float size, float r, float g, float b, float a);
     void Text(float x, float baseline, const std::string& utf8, float size, float r, float g,
               float b, float a = 1.f);
+    float TextWidth(const std::string& utf8, float size) const;
 
   private:
     enum class DrawCategory

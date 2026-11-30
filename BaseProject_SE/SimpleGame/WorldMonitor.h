@@ -40,6 +40,25 @@ struct Scene
     std::vector<Town> towns;
 };
 
+struct ControlStatus
+{
+    std::string commandId;
+    std::string message;
+};
+
+inline ControlStatus& LastControl()
+{
+    static ControlStatus status;
+    return status;
+}
+
+inline const std::string& SessionId()
+{
+    static const std::string id = std::to_string(
+        std::chrono::system_clock::now().time_since_epoch().count());
+    return id;
+}
+
 inline bool Due()
 {
     static auto next = Performance::Clock::time_point{};
@@ -58,19 +77,24 @@ inline std::string Quote(const std::string& text)
 }
 
 inline void Publish(const std::string& active, const std::vector<Scene>& scenes,
-                    unsigned long long drawCalls)
+                    unsigned long long drawCalls, int level, const std::string& quest,
+                    int gold, int healthPotions, int manaPotions)
 {
     Performance::Scope scope("cpu.monitor.publish_ms");
     static unsigned long long sequence = 0;
-    static const auto session = std::chrono::system_clock::now().time_since_epoch().count();
     const auto timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(
                                std::chrono::system_clock::now().time_since_epoch())
                                .count();
     std::ostringstream json;
     json.imbue(std::locale::classic());
-    json << "{\"schema_version\":1,\"session_id\":" << Quote(std::to_string(session))
+    json << "{\"schema_version\":1,\"session_id\":" << Quote(SessionId())
          << ",\"sequence\":" << ++sequence << ",\"timestamp_ms\":" << timestamp
          << ",\"active_scene\":" << Quote(active) << ",\"draw_calls_last_frame\":" << drawCalls
+         << ",\"progress\":{\"level\":" << level << ",\"quest\":" << Quote(quest)
+         << ",\"gold\":" << gold << ",\"health_potions\":" << healthPotions
+         << ",\"mana_potions\":" << manaPotions
+         << "},\"control\":{\"command_id\":" << Quote(LastControl().commandId)
+         << ",\"message\":" << Quote(LastControl().message) << "}"
          << ",\"scenes\":[";
     bool firstScene = true;
     for (const auto& scene : scenes)

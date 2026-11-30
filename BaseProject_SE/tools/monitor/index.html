@@ -3,11 +3,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>별빛 학교 · 월드 모니터</title>
 <style>
+button{padding:10px 15px;border:1px solid #d4b878;border-radius:8px;background:#e4cf94;color:#222034;cursor:pointer}button:hover{background:#f1dfa9}
 :root{color-scheme:dark;font-family:"Malgun Gothic",sans-serif;background:#10121d;color:#e8eaf7}*{box-sizing:border-box}body{max-width:1360px;margin:auto;padding:32px}h1{font-size:27px;margin:4px 0 12px}h2{font-size:18px}p{color:#abb2ce;line-height:1.6}.kicker{color:#d6adfa;font-size:12px;letter-spacing:3px}header{display:flex;justify-content:space-between;align-items:center;gap:24px}#connection{padding:10px 14px;border-radius:8px;background:#292a42;color:#ffd78b}nav{display:flex;gap:12px;align-items:center;margin:24px 0;flex-wrap:wrap}select,input{padding:10px;border:1px solid #3c4057;border-radius:8px;background:#1b1e2f;color:inherit}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.card,section{background:#1a1d2d;border:1px solid #2b3047;border-radius:14px;padding:20px;margin-bottom:20px}.number{font-size:32px;color:#f6d578;display:block;margin-top:8px}.label{color:#abb2ce;font-size:13px}#objective{color:#f6d578;font-size:19px}.towns{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:13px 10px;border-bottom:1px solid #303449}th{color:#aab1ce;font-weight:400}.tablewrap{overflow:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#afc9cb;max-height:380px;overflow:auto}small{color:#a7adc5}#error{color:#ffbead}.muted{opacity:.55}@media(max-width:720px){body{padding:16px}.cards{grid-template-columns:repeat(2,1fr)}header{display:block}}
 </style>
-<header><div><div class="kicker">STARLIGHT / LOCAL OBSERVER</div><h1>월드 상태 모니터</h1><small>읽기 전용 · 로컬 JSON · 1초 갱신</small></div><div id="connection" role="status">연결 대기</div></header>
+<header><div><div class="kicker">STARLIGHT / LOCAL MONITOR</div><h1>월드 상태 모니터</h1><small>로컬 JSON · 1초 갱신</small></div><div id="connection" role="status">연결 대기</div></header>
 <p>장면마다 별도의 상태입니다. 같은 학교가 다른 장면에 등장하므로 인구를 전역 합산하지 않습니다.</p>
-<nav><label>장면 <select id="scene"><option value="auto">활성 장면 따라가기</option></select></label><label>NPC 검색 <input id="search" placeholder="이름 또는 상태"></label><span id="updated"></span></nav>
+<nav><label>상태 보기 (게임 이동 아님) <select id="scene"><option value="auto">활성 장면 따라가기</option></select></label><label>NPC 검색 <input id="search" placeholder="이름 또는 상태"></label><span id="updated"></span></nav>
+<section><h2>게임 진행 수동 조정</h2><p>이동할 이야기의 시작을 선택하세요. 앞 장은 완료 처리되고 경험치는 선택한 시작 지점에 맞춰집니다. 원하는 레벨과 보유량은 이동 후 적용하세요.</p><nav><label>레벨 <input id="levelInput" type="number" min="1" max="30" value="1"></label><button id="setLevel" type="button">레벨 적용</button><label>이야기 <select id="questInput"><option value="prologue">프롤로그 · 평범한 아침</option><option value="main1">1장 · 연락이 끊긴 친구</option><option value="main2">2장 · 학교에 숨어든 것</option><option value="mia">3장 · 미아와 검은 조각</option><option value="park">4장 · 공원의 검은 흔적</option><option value="after_park">4장 완료 · 별빛역 앞</option><option value="subway">5장 · 마지막 열차</option><option value="after_subway">5장 완료 · 큰 검은 조각</option></select></label><button id="setQuest" type="button">이야기 이동</button></nav><nav><label>골드 <input id="goldInput" type="number" min="0" max="1000000" value="0"></label><button id="setGold" type="button">골드 적용</button><label>체력 물약 <input id="healthPotionInput" type="number" min="0" max="99" value="5"></label><button id="setHealthPotions" type="button">체력 물약 적용</button><label>마나 물약 <input id="manaPotionInput" type="number" min="0" max="99" value="5"></label><button id="setManaPotions" type="button">마나 물약 적용</button></nav><small id="controlState" role="status">게임 연결을 기다립니다.</small></section>
 <div id="error" role="status"></div>
 <div class="cards"><div class="card"><span class="label">배치된 NPC</span><strong class="number" id="npc">—</strong></div><div class="card"><span class="label">살아 있는 몹</span><strong class="number" id="mobs">—</strong></div><div class="card"><span class="label">사망/리스폰 대기 몹</span><strong class="number" id="dead">—</strong></div><div class="card"><span class="label">직전 프레임 Draw calls · 활성 장면</span><strong class="number" id="draw">—</strong></div></div>
 <section><small id="sceneState"></small><p id="objective">게임 실행을 기다립니다.</p></section>
@@ -17,6 +19,9 @@
 <script>
 const $ = id => document.getElementById(id);
 let latest = null;
+let pendingCommand = null;
+let controlMessage = '';
+function showControl(message){controlMessage=message;$('controlState').textContent=message;}
 function node(tag,text,cls){const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;}
 function render(){
  if(!latest)return;
@@ -47,8 +52,18 @@ function render(){
  $('npcs').replaceChildren();const search=$('search').value.toLowerCase();
  for(const npc of scene.npcs){if(!(npc.name+' '+npc.state+' '+npc.id).toLowerCase().includes(search))continue;const tr=node('tr','',npc.present?'':'muted');for(const value of [npc.name,npc.id,npc.state,npc.present?'현재 지역':'지역 밖',Object.values(npc.position).map(v=>Number(v).toFixed(1)).join(', '),npc.hp??'미구현'])tr.append(node('td',value));$('npcs').append(tr);}
  if(!$('npcs').children.length){const tr=node('tr',''),td=node('td','표시할 NPC가 없습니다.');td.colSpan=6;tr.append(td);$('npcs').append(tr);}
+ if(latest.progress){for(const [id,key] of [['levelInput','level'],['goldInput','gold'],['healthPotionInput','health_potions'],['manaPotionInput','mana_potions']]){if(document.activeElement!==$(id)&&Number.isInteger(latest.progress[key]))$(id).value=latest.progress[key];}if(!controlMessage)showControl(`현재 레벨 ${latest.progress.level} · 골드 ${latest.progress.gold} · 체력 물약 ${latest.progress.health_potions} · 마나 물약 ${latest.progress.mana_potions}`);}
+ if(pendingCommand&&latest.control?.command_id===pendingCommand.id){pendingCommand=null;showControl(latest.control.message||'게임에서 요청을 처리했습니다.');}
+ if(pendingCommand&&Date.now()-pendingCommand.sentAt>8000){pendingCommand=null;showControl('게임에서 응답하지 않았습니다. 게임 창이 실행 중인지 확인하고 다시 시도하세요.');}
  $('raw').textContent=JSON.stringify(latest,null,2);
 }
+async function control(action,value){
+ if(!latest||pendingCommand){showControl('게임 연결과 이전 요청 처리를 확인하세요.');return;}
+ if(Date.now()-latest.timestamp_ms>5000){showControl('게임 상태가 갱신되지 않습니다. 게임 창을 실행한 뒤 다시 눌러 주세요.');return;}
+ try{const response=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:latest.session_id,action,value})});const result=await response.json();if(!response.ok)throw Error(result.error||'요청 실패');pendingCommand={id:result.command_id,sentAt:Date.now()};showControl('게임 적용을 기다리는 중입니다.');}
+ catch(error){showControl(error.message);}
+}
+function controlAmount(id,action,min,max){const amount=$(id).valueAsNumber;if(!Number.isInteger(amount)||amount<min||amount>max){showControl(`${min}~${max} 사이의 정수를 입력하세요.`);return;}control(action,amount);}
 async function poll(){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),2500);
  try{const response=await fetch('/api/state',{cache:'no-store',signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.error||'연결 오류');if(data.schema_version!==1||!Array.isArray(data.scenes))throw Error('지원하지 않는 JSON 형식');latest=data;const selected=$('scene').value;$('scene').replaceChildren(new Option('활성 장면 따라가기','auto'));for(const s of data.scenes)$('scene').add(new Option(s.name,s.id));$('scene').value=[...$('scene').options].some(o=>o.value===selected)?selected:'auto';const age=Math.max(0,(Date.now()-data.timestamp_ms)/1000);$('connection').textContent=age>5?'데이터 오래됨 · 게임 정지/종료 가능':'연결됨';$('updated').textContent=new Date(data.timestamp_ms).toLocaleTimeString('ko-KR')+' · #'+data.sequence;$('error').textContent=age>5?Math.floor(age)+'초 전 데이터입니다. 현재 상태로 보지 마세요.':'';render();}
@@ -56,5 +71,10 @@ async function poll(){
  finally{clearTimeout(timer);setTimeout(poll,1000);}
 }
 $('scene').addEventListener('change',render);$('search').addEventListener('input',render);poll();
+$('setLevel').addEventListener('click',()=>control('level',Number($('levelInput').value)));
+$('setQuest').addEventListener('click',()=>control('quest',$('questInput').value));
+$('setGold').addEventListener('click',()=>controlAmount('goldInput','gold',0,1000000));
+$('setHealthPotions').addEventListener('click',()=>controlAmount('healthPotionInput','health_potions',0,99));
+$('setManaPotions').addEventListener('click',()=>controlAmount('manaPotionInput','mana_potions',0,99));
 </script>
 </html>

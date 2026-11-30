@@ -510,6 +510,28 @@ void Renderer::Nameplate(float centerX, float baseline, const std::string& label
          objective ? 0.f : g, objective ? 0.f : b);
 }
 
+float Renderer::TextWidth(const std::string& utf8, float size) const
+{
+    if (!m_Font || utf8.empty())
+    {
+        return 0.f;
+    }
+    const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data(),
+                                          static_cast<int>(utf8.size()), nullptr, 0);
+    if (count <= 0)
+    {
+        return 0.f;
+    }
+    std::wstring wide(count, L' ');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), &wide[0], count);
+    float width = 0.f;
+    for (wchar_t letter : wide)
+    {
+        width += (m_Font->Get(letter).advance + 1) * size / 28.f;
+    }
+    return width;
+}
+
 void Renderer::BeginWorld()
 {
     Flush();

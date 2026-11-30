@@ -28,6 +28,8 @@ enum class MiaQuest
 };
 
 static MiaQuest miaQuest = MiaQuest::MeetMia;
+static bool chapterFiveComplete = false;
+static bool chapterFiveReported = false;
 static bool miaQuestShortcut = false;
 constexpr int StoryMall = 4;
 constexpr int StoryPark = 6;
@@ -38,6 +40,7 @@ constexpr float BuildingEntryRange = 2.f;
 constexpr float WorldStoryInteractionRange = 1.8f;
 constexpr int ParkSceneRequest = 4;
 constexpr int HuntingSceneRequest = 5;
+constexpr int SubwaySceneRequest = 6;
 
 inline void StoreVillagePotions()
 {
@@ -72,9 +75,13 @@ inline bool IsMia(const TownPopulation::Staff& staff, int town)
 
 inline int MiaQuestDestination()
 {
-    if (!MiaQuestUnlocked() || miaQuest == MiaQuest::Complete)
+    if (!MiaQuestUnlocked())
     {
         return -1;
+    }
+    if (miaQuest == MiaQuest::Complete)
+    {
+        return chapterFiveComplete ? (chapterFiveReported ? -1 : StoryMall) : 5;
     }
     return miaQuest == MiaQuest::VisitPark || miaQuest == MiaQuest::ParkIncident
                ? StoryPark
@@ -95,7 +102,10 @@ inline const char* MiaQuestObjective()
     case MiaQuest::ReportPark:
         return "별빛 쇼핑몰의 미아에게 공원에서 찾은 조각을 보여 주세요.";
     case MiaQuest::Complete:
-        return "공원 사건 해결 · 두부가 민호에게 돌아갔습니다.";
+        return chapterFiveComplete ? (chapterFiveReported
+                                          ? "5장 완료 · 레이나와 다음 정거장의 단서를 얻었습니다."
+                                          : "별빛 쇼핑몰의 미아에게 큰 검은 조각을 보여 주세요.")
+                                   : "별빛역 입구에서 [E]로 들어가 마지막 열차를 조사하세요.";
     }
     return "";
 }
@@ -123,7 +133,15 @@ inline void TalkToMia()
         miaQuest = MiaQuest::Complete;
         break;
     case MiaQuest::Complete:
-        Say("미아: 두부는 무사해. 별빛역의 마력은 내가 더 알아볼게.");
+        if (chapterFiveComplete)
+        {
+            chapterFiveReported = true;
+            Say("미아: 큰 조각과 레이나라… 이건 지구 전체의 악몽과 이어져 있어. 다음 정거장을 찾자.");
+        }
+        else
+        {
+            Say("미아: 별빛역에서 같은 마력이 느껴져. 마지막 열차를 조사해 줘.");
+        }
         break;
     }
 }
@@ -295,6 +313,11 @@ inline bool BuildingInteraction()
                         return true;
                     }
                     Say("중앙공원 · 주민들의 쉼터입니다. 앞으로 이곳에서 마을 이야기가 이어집니다.");
+                    return true;
+                }
+                if (int(i) == 5 && MiaQuestUnlocked() && miaQuest == MiaQuest::Complete)
+                {
+                    sceneRequest = SubwaySceneRequest;
                     return true;
                 }
                 outdoorReturn = {CoastalWorld::DoorX(building), CoastalWorld::DoorY(building)};
@@ -499,7 +522,7 @@ inline WorldMonitor::Scene MonitorSnapshot()
 {
     WorldMonitor::Scene snapshot;
     snapshot.id = exploration ? "world" : "tutorial";
-    snapshot.name = exploration ? "해안 마을 탐험" : "튜토리얼 · 해안 마을";
+    snapshot.name = exploration ? "별빛 마을 탐험" : "튜토리얼 · 별빛 마을";
     snapshot.paused = paused || (!exploration && (stage == 2 || stage == 5));
     snapshot.objective = MiaQuestDestination() >= 0 ? MiaQuestObjective()
                          : interior >= 0 ? CoastalWorld::Buildings()[interior].name
