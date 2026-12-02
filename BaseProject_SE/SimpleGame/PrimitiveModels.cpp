@@ -66,6 +66,7 @@ std::uint32_t Hash(std::uint32_t value, const void* data, size_t size)
     }
     return value;
 }
+
 } // namespace
 
 const std::vector<Renderer::ModelVertex>& PrimitiveModels::Get(ModelId id) const
@@ -96,7 +97,6 @@ void PrimitiveModels::Initialize()
             storedToFile = Save();
         }
     }
-
     // Keep the floor neutral so skin and warm furniture remain easy to distinguish.
     auto& floor = m_Models[static_cast<int>(ModelId::FloorWood)];
     for (auto& vertex : floor)
@@ -115,6 +115,7 @@ void PrimitiveModels::Initialize()
     Triangle(fire, -8, -9, 0, -38, 7, -9, {.97f, .47f, .18f, 1});
     Triangle(fire, -4, -9, 7, -30, 12, -9, {.99f, .68f, .22f, 1});
     Triangle(fire, -3, -9, 1, -26, 5, -9, {1.f, .88f, .48f, 1});
+    LoadConductor();
     m_Initialized = true;
 }
 
@@ -166,6 +167,86 @@ const std::vector<Renderer::ModelVertex>& PrimitiveModels::GetParkBoss(float x, 
     const auto& mesh = m_FacingModels[ParkBossFacingPose + (attacking ? 1 : 0)]
                                     [CharacterVisual::FacingSector(x, y)];
     return mesh.empty() ? Get(ModelId::Shade0) : mesh;
+}
+
+const std::vector<Renderer::ModelVertex>& PrimitiveModels::GetConductorBoss(float x, float y,
+                                                                            int pose) const
+{
+    const int view = CharacterVisual::FacingSector(x, y);
+    const auto& mesh = m_ConductorModels[(std::max)(0, (std::min)(2, pose))][view];
+    return mesh.empty() ? GetFacing(ModelId::ShadowEater, x, y) : mesh;
+}
+
+bool PrimitiveModels::LoadConductor()
+{
+    Performance::Scope scope("cpu.assets.conductor_load_ms");
+    const auto path = RuntimeFiles::ResourcePath(L"runtime\\subway_boss.bin");
+    if (path.empty())
+    {
+        return false;
+    }
+    std::ifstream file(path.c_str(), std::ios::binary | std::ios::ate);
+    const auto length = file.tellg();
+    if (!file || length < 24 || length > 16 * 1024 * 1024)
+    {
+        return false;
+    }
+    std::vector<unsigned char> bytes(static_cast<size_t>(length));
+    file.seekg(0);
+    file.read(reinterpret_cast<char*>(bytes.data()), bytes.size());
+    std::uint32_t expected = 0;
+    std::memcpy(&expected, bytes.data() + bytes.size() - 4, 4);
+    std::uint32_t count = 0, directions = 0;
+    std::memcpy(&count, bytes.data() + 8, 4);
+    std::memcpy(&directions, bytes.data() + 12, 4);
+    if (!file || std::memcmp(bytes.data(), "MGSBOSS1", 8) != 0 || count != 24 ||
+        directions != 8 || Hash(2166136261u, bytes.data(), bytes.size() - 4) != expected)
+    {
+        return false;
+    }
+    decltype(m_ConductorModels) candidate;
+    size_t offset = 16;
+    for (auto& pose : candidate)
+    {
+        for (auto& mesh : pose)
+        {
+            if (offset + 4 > bytes.size() - 4)
+            {
+                return false;
+            }
+            std::uint32_t vertices = 0;
+            std::memcpy(&vertices, bytes.data() + offset, 4);
+            offset += 4;
+            if (vertices == 0 || vertices > 60000 || vertices % 3 != 0 ||
+                offset + vertices * sizeof(Renderer::ModelVertex) > bytes.size() - 4)
+            {
+                return false;
+            }
+            mesh.resize(vertices);
+            std::memcpy(mesh.data(), bytes.data() + offset,
+                        vertices * sizeof(Renderer::ModelVertex));
+            offset += vertices * sizeof(Renderer::ModelVertex);
+            for (const auto& vertex : mesh)
+            {
+                if (!std::isfinite(vertex.x) || !std::isfinite(vertex.y) ||
+                    !std::isfinite(vertex.r) || !std::isfinite(vertex.g) ||
+                    !std::isfinite(vertex.b) || !std::isfinite(vertex.a) ||
+                    std::abs(vertex.x) > 2048 || std::abs(vertex.y) > 2048 ||
+                    vertex.r < 0 || vertex.r > 1 || vertex.g < 0 || vertex.g > 1 ||
+                    vertex.b < 0 || vertex.b > 1 || vertex.a < 0 || vertex.a > 1)
+                {
+                    return false;
+                }
+            }
+        }
+    }
+    if (offset != bytes.size() - 4)
+    {
+        return false;
+    }
+    m_ConductorModels = std::move(candidate);
+    Performance::Profiler::Get().Gauge("assets.conductor_pack_bytes", double(bytes.size()));
+    return true;
 }
 
 const std::vector<Renderer::ModelVertex>& PrimitiveModels::GetYunaWalk(float elapsed) const

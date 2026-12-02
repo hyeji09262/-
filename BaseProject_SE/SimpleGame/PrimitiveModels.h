@@ -496,6 +496,7 @@ class PrimitiveModels
     const std::vector<Renderer::ModelVertex>& GetFacing(ModelId id, float x, float y) const;
     const std::vector<Renderer::ModelVertex>& GetYunaWalk(float elapsed) const;
     const std::vector<Renderer::ModelVertex>& GetParkBoss(float x, float y, bool attacking) const;
+    const std::vector<Renderer::ModelVertex>& GetConductorBoss(float x, float y, int pose) const;
 
   private:
     using Mesh = std::vector<Renderer::ModelVertex>;
@@ -504,9 +505,11 @@ class PrimitiveModels
     static constexpr size_t ParkBossFacingPose = LumiFacingPose + 1;
     static constexpr size_t YunaWalkPose = ParkBossFacingPose + 2;
     std::array<std::array<Mesh, 8>, YunaWalkPose + 1> m_FacingModels;
+    std::array<std::array<Mesh, 8>, 3> m_ConductorModels;
     bool m_Initialized = false;
     bool Load();
     bool LoadResource();
+    bool LoadConductor();
     bool Save() const;
     void Generate();
 };

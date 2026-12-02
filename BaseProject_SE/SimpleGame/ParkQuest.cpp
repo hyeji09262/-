@@ -381,7 +381,7 @@ void DrawTarget(Point target, float height, const char* title, const char* promp
 void DrawHud()
 {
     Panel(22, 20, 800, 121, Ink);
-    Text(44, 56, "메인 퀘스트 4 · 공원의 검은 흔적", 25, Pink);
+    Text(44, 56, "4장 · 공원의 검은 흔적", 25, Pink);
     Text(600, 56, "레벨 " + std::to_string(encounter.progress.stats.level) + " · 골드 " +
                        std::to_string(encounter.progress.coins), 17, Gold);
     Text(44, 91, Objective(), 19, Gold);
@@ -790,6 +790,40 @@ void Restock(int healthPotions, int manaPotions)
     RetryFight();
 }
 
+void SetMonitorQuest(bool completed, const Rpg::Progress& progress)
+{
+    encounter.progress = progress;
+    encounter.active = true;
+    step = completed ? Step::Return : Step::MeetMinho;
+    combat = MainQuest::Combat{};
+    combat.variedSkills = true;
+    combat.advanceQuestOnDefeat = false;
+    combat.health = float(progress.stats.maxHealth);
+    combat.mana = float(progress.stats.maxMana);
+    player = camera = Exit;
+    summoned = moving = exitRequested = false;
+    paused = true;
+    keys.fill(false);
+}
+
+void SyncGrowth(const Rpg::Progress& progress)
+{
+    const auto previous = encounter.progress.stats;
+    encounter.progress.SyncGrowth(progress);
+    if (!combat.Dead())
+    {
+        combat.health += encounter.progress.stats.maxHealth - previous.maxHealth;
+        combat.mana += encounter.progress.stats.maxMana - previous.maxMana;
+    }
+}
+
+void SetMonitorSupplies(const Rpg::Progress& progress)
+{
+    encounter.progress.coins = progress.coins;
+    encounter.progress.potions = progress.potions;
+    encounter.progress.manaPotions = progress.manaPotions;
+}
+
 bool RescuedDog()
 {
     return step == Step::Return;
@@ -804,7 +838,7 @@ WorldMonitor::Scene MonitorSnapshot()
 {
     WorldMonitor::Scene snapshot;
     snapshot.id = "park";
-    snapshot.name = "별빛 중앙공원";
+    snapshot.name = "4장 · 공원의 검은 흔적";
     snapshot.objective = Objective();
     snapshot.paused = paused || combat.Dead();
     for (const auto& enemy : combat.enemies)

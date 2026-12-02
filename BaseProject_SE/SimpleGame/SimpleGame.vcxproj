@@ -172,6 +172,7 @@
     <ClInclude Include="MainQuest.h" />
     <ClInclude Include="QuestTwo.h" />
     <ClInclude Include="ParkQuest.h" />
+    <ClInclude Include="SubwayQuest.h" />
     <ClInclude Include="CombatVitals.h" />
     <ClInclude Include="CombatEffects.h" />
     <ClInclude Include="CombatKeys.h" />
@@ -197,6 +198,7 @@
     <ClCompile Include="MainQuest.cpp" />
     <ClCompile Include="QuestTwo.cpp" />
     <ClCompile Include="ParkQuest.cpp" />
+    <ClCompile Include="SubwayQuest.cpp" />
     <ClCompile Include="HuntingMap.cpp" />
     <ClCompile Include="RpgProgress.cpp" />
     <ClCompile Include="PrimitiveModels.cpp" />

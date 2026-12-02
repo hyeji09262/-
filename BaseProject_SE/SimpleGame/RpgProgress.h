@@ -10,6 +10,7 @@ constexpr int AlleyQuestExperience = 10;
 constexpr int SchoolQuestExperience = 12;
 constexpr int MiaQuestExperience = 5;
 constexpr int ParkQuestExperience = 18;
+constexpr int SubwayQuestExperience = 55;
 
 struct Stats
 {

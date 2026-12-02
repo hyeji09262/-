@@ -91,6 +91,11 @@ int main()
         const auto& attack = models.GetParkBoss(x, y, true);
         assert(!flower.empty() && !attack.empty());
         assert(&flower != &attack && &flower != &models.GetParkBoss(-x, -y, false));
+        const auto& conductor = models.GetConductorBoss(x, y, 0);
+        const auto& electric = models.GetConductorBoss(x, y, 2);
+        assert(!conductor.empty() && !electric.empty());
+        assert(&conductor != &electric &&
+               &conductor != &models.GetConductorBoss(-x, -y, 0));
         for (int frame = 0; frame < 6; ++frame)
         {
             const auto model = static_cast<Hunting::ModelId>(frame);

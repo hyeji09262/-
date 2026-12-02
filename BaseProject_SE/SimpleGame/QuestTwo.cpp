@@ -535,7 +535,7 @@ void DrawHud()
 {
     Performance::Scope scope("cpu.quest_two.hud_ms");
     Panel(22, 20, 1000, 150);
-    Text(42, 52, "메인 퀘스트 2 · 학교에 숨어든 것", 25, pink);
+    Text(42, 52, "2장 · 학교에 숨어든 것", 25, pink);
     Text(730, 52, "레벨 " + std::to_string(story.progress.stats.level) + " · 골드 " +
                       std::to_string(story.progress.coins), 18);
     if (!available)
@@ -775,6 +775,49 @@ void SyncGrowth(const Rpg::Progress& source)
         combat.health += story.progress.stats.maxHealth - previous.maxHealth;
         combat.mana += story.progress.stats.maxMana - previous.maxMana;
     }
+}
+
+void SetMonitorSupplies(const Rpg::Progress& source)
+{
+    story.progress.coins = source.coins;
+    story.progress.potions = source.potions;
+    story.progress.manaPotions = source.manaPotions;
+    encounter.progress.coins = source.coins;
+    encounter.progress.potions = source.potions;
+    encounter.progress.manaPotions = source.manaPotions;
+}
+
+void SetMonitorQuest(bool completed, const Rpg::Progress& progress)
+{
+    available = loaded = true;
+    paused = false;
+    keys.fill(false);
+    story = StoryState{};
+    story.progress = progress;
+    story.fragments = completed ? 5 : 4;
+    story.step = completed ? Step::Complete : Step::Reaction;
+    story.rewardClaimed = completed;
+    story.sealOpened = completed;
+    story.treasureTaken = completed;
+    story.shopVisited = completed;
+    dialogue.clear();
+    pendingAdvance = false;
+    pendingClue = -1;
+    builtGym = !story.Gym();
+    EnterStep(true);
+}
+
+void ResetMonitorQuest()
+{
+    available = loaded = false;
+    paused = true;
+    story = StoryState{};
+    encounter = MainQuest::State{};
+    combat = MainQuest::Combat{};
+    dialogue.clear();
+    pendingAdvance = false;
+    pendingClue = -1;
+    keys.fill(false);
 }
 
 void Restock(int healthPotions, int manaPotions)
@@ -1344,7 +1387,7 @@ WorldMonitor::Scene MonitorSnapshot()
 {
     WorldMonitor::Scene snapshot;
     snapshot.id = "quest_two";
-    snapshot.name = "메인 퀘스트 2 · 학교에 숨어든 것";
+    snapshot.name = "2장 · 학교에 숨어든 것";
     snapshot.paused = paused || !available || !dialogue.empty();
     snapshot.objective = available ? story.Current().text : "퀘스트 1 완료 대기";
     if (!loaded || !available)

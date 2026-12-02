@@ -47,12 +47,15 @@ struct HuntingRoom
 constexpr std::array<HuntingRoom, 6> Rooms{{
     {1, 6, "산호 게", {23.5f, 18.5f}},
     {5, 3, "그림자 토끼", {30.5f, 18.5f}},
-    {9, 2, "독버섯", {37.5f, 18.5f}},
-    {13, 1, "유령 마법사", {23.5f, 28.5f}},
-    {17, 4, "마도서", {30.5f, 28.5f}},
-    {21, 8, "등불 도깨비", {37.5f, 28.5f}},
+    {10, 2, "독버섯", {37.5f, 18.5f}},
+    {15, 1, "유령 마법사", {23.5f, 28.5f}},
+    {20, 4, "마도서", {30.5f, 28.5f}},
+    {25, 8, "등불 도깨비", {37.5f, 28.5f}},
 }};
 int activeRoom = -1;
+constexpr size_t EnemiesPerRoom = 12;
+constexpr float EnemySpawnSpacing = 4.5f;
+constexpr float EnemyRespawnSeconds = 5.f;
 constexpr float PortalRange = 1.65f;
 constexpr float ExitRange = 1.8f;
 constexpr float BasicAttackRange = 10.f;
@@ -122,6 +125,7 @@ Game::SceneGraph scene;
 bool castMirror = false;
 Rpg::Progress progress;
 std::vector<Enemy> enemies;
+std::vector<Position> spawnLocations;
 std::vector<Drop> drops;
 std::array<std::vector<Drop>, Rooms.size()> roomDrops;
 std::vector<Projectile> projectiles;
@@ -255,7 +259,8 @@ void FloatText(Position p, const std::string& text, Color color)
 void ScaleEnemy(Enemy& enemy)
 {
     enemy.level = Rooms[activeRoom].level;
-    enemy.maxHealth = 24 + (enemy.level - 1) * 8;
+    const int tier = activeRoom;
+    enemy.maxHealth = 24 + (enemy.level - 1) * 11 + tier * tier * 3;
 }
 
 void NewMap(int room = -1)
@@ -295,14 +300,14 @@ void NewMap(int room = -1)
         Notify("별빛 숲 캠프 · 노란 포탈 앞에서 E를 누르면 사냥터에 입장합니다.");
         return;
     }
-    auto candidates = map.SpawnLocations();
-    std::shuffle(candidates.begin(), candidates.end(), random);
-    for (const Position& p : candidates)
+    spawnLocations = map.SpawnLocations();
+    std::shuffle(spawnLocations.begin(), spawnLocations.end(), random);
+    for (const Position& p : spawnLocations)
     {
         bool separated = true;
         for (const auto& enemy : enemies)
         {
-            if (Distance(enemy.home, p) < 6.f)
+            if (Distance(enemy.home, p) < EnemySpawnSpacing)
             {
                 separated = false;
             }
@@ -318,7 +323,7 @@ void NewMap(int room = -1)
         ScaleEnemy(enemy);
         enemy.health = enemy.maxHealth;
         enemies.push_back(enemy);
-        if (enemies.size() == 8)
+        if (enemies.size() == EnemiesPerRoom)
         {
             break;
         }
@@ -376,7 +381,7 @@ void Attack()
 void Kill(Enemy& enemy)
 {
     enemy.health = 0;
-    enemy.respawnTimer = 10;
+    enemy.respawnTimer = EnemyRespawnSeconds;
     const int reward = 7 + enemy.level * 2;
     const auto previousStats = progress.stats;
     bool leveled = progress.Award(reward);
@@ -399,6 +404,7 @@ void Kill(Enemy& enemy)
 
     if (leveled)
     {
+        Performance::Profiler::Get().Count("gameplay.level_ups_count");
         health += progress.stats.maxHealth - previousStats.maxHealth;
         mana += progress.stats.maxMana - previousStats.maxMana;
         levelUpTimer = LevelUpDuration;
@@ -557,9 +563,47 @@ void UpdateEnemies(float dt)
         if (enemy.health <= 0)
         {
             enemy.respawnTimer -= dt;
-            if (enemy.respawnTimer <= 0 && Distance(player, enemy.home) > 4)
+            if (enemy.respawnTimer <= 0)
             {
-                enemy.position = enemy.home;
+                Position respawn = enemy.home;
+                if (Distance(player, respawn) <= 4.f)
+                {
+                    bool found = false;
+                    if (!spawnLocations.empty())
+                    {
+                        std::uniform_int_distribution<size_t> pick(0, spawnLocations.size() - 1);
+                        const size_t start = pick(random);
+                        const size_t attempts = (std::min)(spawnLocations.size(), size_t(64));
+                        for (size_t attempt = 0; attempt < attempts; ++attempt)
+                        {
+                            const Position candidate =
+                                spawnLocations[(start + attempt) % spawnLocations.size()];
+                            if (Distance(player, candidate) < 6.f)
+                            {
+                                continue;
+                            }
+                            const bool crowded = std::any_of(
+                                enemies.begin(), enemies.end(),
+                                [&](const Enemy& other)
+                                {
+                                    return other.health > 0 &&
+                                           Distance(other.position, candidate) < 3.f;
+                                });
+                            if (!crowded)
+                            {
+                                respawn = candidate;
+                                found = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!found)
+                    {
+                        enemy.respawnTimer = 1.f;
+                        continue;
+                    }
+                }
+                enemy.position = enemy.home = enemy.wanderTarget = respawn;
                 ScaleEnemy(enemy);
                 enemy.health = enemy.maxHealth;
                 enemy.attackTimer = 1;
@@ -567,6 +611,7 @@ void UpdateEnemies(float dt)
                 enemy.nextAttackIsAlternate = false;
                 enemy.chargeRemaining = 0;
                 enemy.wanderTimer = 0;
+                Performance::Profiler::Get().Count("gameplay.enemy_respawns_count");
             }
             continue;
         }
@@ -1038,6 +1083,7 @@ void DrawActors()
     ModelId playerModel =
         static_cast<ModelId>(CharacterVisual::FrameIndex(castTimer, moving, walkFrame));
     bool mirror = castTimer > 0 ? castMirror : facing.x - facing.y < 0;
+    const float levelUpAge = 1.f - levelUpTimer / LevelUpDuration;
     // Root remains visible during damage flicker, so its shadow/socket are not lost.
     auto& heroine =
         scene.Place("player", {player.x, player.y}, Game::RenderLayer::World, {}, &dynamic);
@@ -1060,28 +1106,53 @@ void DrawActors()
     PlaceModel("player/shadow", ModelId::Shadow, {}, &heroine, false, Game::RenderLayer::Shadow);
     if (levelUpTimer > 0)
     {
-        CombatEffects::LevelUp(
-            scene, *graphics, heroine, levelUpTimer, LevelUpDuration, actions.height,
-            (std::min)(screenWidth / 1280.f, screenHeight / 800.f),
-            [](const Game::Transform& world)
-            {
-                const Position p = Project({world.x, world.y}, world.z);
-                return Position{p.x * screenWidth / 1280, p.y * screenHeight / 800};
-            });
+        scene.Place("player/level-up/aura", {0, 0, 3}, Game::RenderLayer::Shadow,
+                    [levelUpAge](const Game::Actor&, const Game::Transform& world)
+                    {
+                        const float radius = .7f + levelUpAge * .9f;
+                        const float alpha = (1.f - levelUpAge) * .75f;
+                        for (int i = 0; i < 12; ++i)
+                        {
+                            const float angle = i * .52359878f + levelUpAge * 3.f;
+                            const Position point = Project(
+                                {world.x + std::cos(angle) * radius,
+                                 world.y + std::sin(angle) * radius}, world.z);
+                            Diamond(point, 5.f, 8.f, {.43f, .72f, 1.f, alpha});
+                        }
+                    },
+                    &heroine);
+        for (int i = 0; i < 8; ++i)
+        {
+            scene.Place("player/level-up/star/" + std::to_string(i),
+                        {0, 0, 12.f + float(i % 4) * 18.f}, Game::RenderLayer::Overlay,
+                        [i, levelUpAge](const Game::Actor&, const Game::Transform& world)
+                        {
+                            const float angle = i * .78539816f + levelUpAge * 4.f;
+                            const float radius = .35f + levelUpAge * 1.1f;
+                            const Position point = Project(
+                                {world.x + std::cos(angle) * radius,
+                                 world.y + std::sin(angle) * radius},
+                                world.z + levelUpAge * 28.f);
+                            Diamond(point, 4.f, 6.f,
+                                    {.66f, .88f, 1.f, (1.f - levelUpAge) * .9f});
+                        },
+                        &heroine);
+        }
         scene.Place("player/level-up", {0, 0, actions.height + 94.f}, Game::RenderLayer::Overlay,
                     [](const Game::Actor&, const Game::Transform& world)
                     {
                         const float age = 1.f - levelUpTimer / LevelUpDuration;
                         const float alpha = (std::min)(1.f, levelUpTimer / .4f);
                         const Position p = Project({world.x, world.y}, world.z + age * 30.f);
-                        const float size = 34.f * screenHeight / 800;
-                        const float centerX = p.x * screenWidth / 1280;
-                        const float baseline = p.y * screenHeight / 800;
-                        const float left = centerX - graphics->MeasureText("LEVEL UP!", size) * .5f;
-                        graphics->Text(left + 2, baseline + 2, "LEVEL UP!", size, .13f, .08f,
-                                       .17f, alpha);
-                        graphics->Text(left, baseline, "LEVEL UP!", size, 1.f, .86f, .42f,
-                                       alpha);
+                        constexpr const char* label = "LEVEL UP!";
+                        const float size = 34.f * screenHeight / 800.f;
+                        const float left = p.x * screenWidth / 1280.f -
+                                           graphics->MeasureText(label, size) * .5f;
+                        const float baseline = p.y * screenHeight / 800.f;
+                        graphics->Text(left + 2.f * screenWidth / 1280.f,
+                                       baseline + 2.f * screenHeight / 800.f, label, size,
+                                       .13f, .08f, .17f, alpha);
+                        graphics->Text(left, baseline, label, size, .61f, .84f, 1.f, alpha);
                     },
                     &heroine);
     }
@@ -1447,6 +1518,13 @@ void SyncGrowth(const Rpg::Progress& source)
         health += progress.stats.maxHealth - previous.maxHealth;
         mana += progress.stats.maxMana - previous.maxMana;
     }
+}
+
+void SetMonitorSupplies(const Rpg::Progress& source)
+{
+    progress.coins = source.coins;
+    progress.potions = source.potions;
+    progress.manaPotions = source.manaPotions;
 }
 
 void Restock(const Rpg::Progress& supplies)

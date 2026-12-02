@@ -9,6 +9,7 @@ but WITHOUT ANY WARRANTY.
 #define NOMINMAX
 #include <windows.h>
 #include <iostream>
+#include <fstream>
 #include "Renderer.h"
 #include "GameInput.h"
 #include "Tutorial.h"
@@ -18,6 +19,7 @@ but WITHOUT ANY WARRANTY.
 #include "Prologue.h"
 #include "QuestTwo.h"
 #include "ParkQuest.h"
+#include "SubwayQuest.h"
 
 static Renderer* g_Renderer = nullptr;
 static GLFWwindow* window = nullptr;
@@ -28,6 +30,7 @@ enum class GameScene
     Hunting,
     QuestTwo,
     Park,
+    Subway,
     World
 };
 
@@ -48,6 +51,9 @@ void CaptureGrowth()
         break;
     case GameScene::Park:
         growth.SyncGrowth(ParkQuest::Progress());
+        break;
+    case GameScene::Subway:
+        growth.SyncGrowth(SubwayQuest::Progress());
         break;
     case GameScene::Hunting:
         growth.SyncGrowth(LevelOne::Progress());
@@ -72,6 +78,12 @@ void LeavePark()
 void OpenWorld()
 {
     CaptureGrowth();
+    if (activeScene == GameScene::Subway)
+    {
+        QuestTwo::StoreParkProgress(SubwayQuest::Progress(), false);
+        Tutorial::chapterFiveComplete =
+            Tutorial::chapterFiveComplete || SubwayQuest::Completed();
+    }
     if (Tutorial::recoveryShop)
     {
         Tutorial::recoveryShop->coins = Tutorial::worldGrowth.coins;
@@ -79,6 +91,7 @@ void OpenWorld()
     Prologue::Pause();
     QuestTwo::Pause();
     LevelOne::Pause();
+    SubwayQuest::Pause();
     Tutorial::SetExploration(true, Prologue::TransformationUnlocked());
     Rpg::Progress progress;
     int fragments = 0;
@@ -125,6 +138,7 @@ void OpenRecoveryWorld(GameScene source, const Rpg::Progress& progress)
     const char* next = source == GameScene::Prologue ? "정비 후 [F3] 골목 전투"
                        : source == GameScene::QuestTwo ? "정비 후 [F4] 학교 전투"
                        : source == GameScene::Park ? "정비 후 중앙공원 입구 [E]"
+                       : source == GameScene::Subway ? "정비 후 별빛역 입구 [E]"
                                                   : "정비 후 [F2] 사냥터";
     Tutorial::Say(std::string("별빛 편의점 입장 [E] · ") + next);
 }
@@ -145,6 +159,9 @@ void ApplyRestock(GameScene target)
         break;
     case GameScene::Park:
         ParkQuest::Restock(Tutorial::potions, Tutorial::manaPotions);
+        break;
+    case GameScene::Subway:
+        SubwayQuest::Restock(Tutorial::potions, Tutorial::manaPotions);
         break;
     case GameScene::Hunting:
         huntingRecoveryShop.coins = Tutorial::worldGrowth.coins;
@@ -172,7 +189,288 @@ void OpenQuestTwo()
         ApplyRestock(GameScene::QuestTwo);
     }
     activeScene = GameScene::QuestTwo;
-    glfwSetWindowTitle(window, "마법소녀 - 메인 퀘스트 2: 학교에 숨어든 것");
+    glfwSetWindowTitle(window, "마법소녀 - 2장: 학교에 숨어든 것");
+}
+
+void SetMonitorLevel(int level)
+{
+    CaptureGrowth();
+    auto& progress = Tutorial::worldGrowth;
+    progress.totalExperience = 0;
+    for (int current = 1; current < level; ++current)
+    {
+        progress.totalExperience += Rpg::Progress::RequiredExperience(current);
+    }
+    progress.Recalculate();
+    Prologue::SyncGrowth(progress);
+    QuestTwo::SyncGrowth(progress);
+    ParkQuest::SyncGrowth(progress);
+    SubwayQuest::SyncGrowth(progress);
+    LevelOne::SyncGrowth(progress);
+}
+
+Rpg::Progress CurrentSupplies()
+{
+    Rpg::Progress supplies = Tutorial::worldGrowth;
+    const Rpg::Progress* active = nullptr;
+    switch (activeScene)
+    {
+    case GameScene::Prologue:
+        active = &Prologue::Progress();
+        break;
+    case GameScene::QuestTwo:
+        active = &QuestTwo::Progress();
+        break;
+    case GameScene::Park:
+        active = &ParkQuest::Progress();
+        break;
+    case GameScene::Subway:
+        active = &SubwayQuest::Progress();
+        break;
+    case GameScene::Hunting:
+        active = &LevelOne::Progress();
+        break;
+    case GameScene::World:
+        supplies.potions = Tutorial::potions;
+        supplies.manaPotions = Tutorial::manaPotions;
+        break;
+    }
+    if (active)
+    {
+        supplies.coins = active->coins;
+        supplies.potions = active->potions;
+        supplies.manaPotions = active->manaPotions;
+    }
+    return supplies;
+}
+
+bool SetMonitorResource(const std::string& action, int amount)
+{
+    if ((action == "gold" && (amount < 0 || amount > 1000000)) ||
+        ((action == "health_potions" || action == "mana_potions") &&
+         (amount < 0 || amount > 99)))
+    {
+        return false;
+    }
+    if (action != "gold" && action != "health_potions" && action != "mana_potions")
+    {
+        return false;
+    }
+    CaptureGrowth();
+    Rpg::Progress supplies = CurrentSupplies();
+    if (action == "gold")
+    {
+        supplies.coins = amount;
+    }
+    else if (action == "health_potions")
+    {
+        supplies.potions = amount;
+    }
+    else
+    {
+        supplies.manaPotions = amount;
+    }
+    Tutorial::worldGrowth.coins = supplies.coins;
+    Tutorial::potions = supplies.potions;
+    Tutorial::manaPotions = supplies.manaPotions;
+    huntingRecoveryShop.coins = supplies.coins;
+    huntingRecoveryShop.potions = supplies.potions;
+    huntingRecoveryShop.manaPotions = supplies.manaPotions;
+    Prologue::SetMonitorSupplies(supplies);
+    QuestTwo::SetMonitorSupplies(supplies);
+    ParkQuest::SetMonitorSupplies(supplies);
+    SubwayQuest::SetMonitorSupplies(supplies);
+    LevelOne::SetMonitorSupplies(supplies);
+    return true;
+}
+
+bool SetMonitorQuest(const std::string& target)
+{
+    int stage = -1;
+    const char* choices[] = {"prologue", "main1", "main2", "mia", "park",
+                             "after_park", "subway", "after_subway"};
+    for (int i = 0; i < 8; ++i)
+    {
+        if (target == choices[i])
+        {
+            stage = i;
+            break;
+        }
+    }
+    if (stage < 0)
+    {
+        return false;
+    }
+
+    Rpg::Progress progress;
+    const int milestones[] = {0, 0, Rpg::AlleyQuestExperience,
+                              Rpg::AlleyQuestExperience + Rpg::SchoolQuestExperience,
+                              Rpg::AlleyQuestExperience + Rpg::SchoolQuestExperience +
+                                  Rpg::MiaQuestExperience,
+                              Rpg::AlleyQuestExperience + Rpg::SchoolQuestExperience +
+                                  Rpg::MiaQuestExperience + Rpg::ParkQuestExperience,
+                              Rpg::AlleyQuestExperience + Rpg::SchoolQuestExperience +
+                                  Rpg::MiaQuestExperience + Rpg::ParkQuestExperience,
+                              Rpg::AlleyQuestExperience + Rpg::SchoolQuestExperience +
+                                  Rpg::MiaQuestExperience + Rpg::ParkQuestExperience +
+                                  Rpg::SubwayQuestExperience};
+    progress.totalExperience = milestones[stage];
+    progress.coins = stage >= 7 ? 680 : stage >= 5 ? 430
+                     : stage >= 3 ? 250 : stage >= 2 ? 100 : 0;
+    progress.potions = progress.manaPotions = stage >= 3 ? 7 : 5;
+    progress.crystals = stage >= 7 ? 1 : 0;
+    progress.Recalculate();
+    Tutorial::LeaveBuilding();
+    Tutorial::worldGrowth = progress;
+    Tutorial::miaQuestShortcut = false;
+    Tutorial::huntingShortcut = false;
+    Tutorial::miaQuest = Tutorial::MiaQuest::MeetMia;
+    Tutorial::chapterFiveComplete = stage >= 7;
+    Tutorial::chapterFiveReported = stage >= 7;
+    Tutorial::recoveryShop = nullptr;
+    recoveryScene = GameScene::World;
+    if (stage == 0)
+    {
+        Prologue::Initialize(g_Renderer);
+        Prologue::SyncGrowth(progress);
+    }
+    else
+    {
+        Prologue::SetMonitorQuest(stage >= 2, progress);
+    }
+    if (stage >= 2)
+    {
+        QuestTwo::SetMonitorQuest(stage >= 3, progress);
+    }
+    else
+    {
+        QuestTwo::ResetMonitorQuest();
+    }
+    if (stage < 4)
+    {
+        ParkQuest::SetMonitorQuest(false, progress);
+    }
+    else if (stage >= 5)
+    {
+        ParkQuest::SetMonitorQuest(true, progress);
+        QuestTwo::StoreParkProgress(progress, true);
+    }
+    SubwayQuest::SetMonitorQuest(stage >= 7, progress);
+    LevelOne::SyncGrowth(progress);
+    Tutorial::potions = progress.potions;
+    Tutorial::manaPotions = progress.manaPotions;
+
+    if (stage <= 1)
+    {
+        activeScene = GameScene::Prologue;
+        Prologue::ResumeFromWorld();
+    }
+    else if (stage == 2)
+    {
+        activeScene = GameScene::QuestTwo;
+    }
+    else if (stage == 4)
+    {
+        Tutorial::miaQuest = Tutorial::MiaQuest::ParkIncident;
+        ParkQuest::SetMonitorQuest(false, progress);
+        ParkQuest::Open(*g_Renderer, Tutorial::VisualModels(), progress);
+        activeScene = GameScene::Park;
+    }
+    else if (stage == 6)
+    {
+        Tutorial::miaQuest = Tutorial::MiaQuest::Complete;
+        SubwayQuest::Open(*g_Renderer, Tutorial::VisualModels(), progress);
+        activeScene = GameScene::Subway;
+    }
+    else
+    {
+        Tutorial::miaQuest = stage == 3 ? Tutorial::MiaQuest::MeetMia
+                                        : Tutorial::MiaQuest::Complete;
+        activeScene = GameScene::World;
+        OpenWorld();
+        Tutorial::LeaveBuilding();
+        const auto& building = CoastalWorld::Buildings()[stage == 3 ? Tutorial::StoryMall : 5];
+        Tutorial::player = {CoastalWorld::DoorX(building), CoastalWorld::DoorY(building)};
+    }
+    Tutorial::worldGrowth = progress;
+    glfwSetWindowTitle(window, stage == 6 ? "마법소녀 - 5장: 마지막 열차"
+                                : stage == 4 ? "마법소녀 - 4장: 공원의 검은 흔적"
+                                : stage == 2 ? "마법소녀 - 2장: 학교에 숨어든 것"
+                                : stage <= 1 ? "마법소녀 - 프롤로그 / 1장"
+                                             : "마법소녀 - 별빛 마을");
+    return true;
+}
+
+void ProcessMonitorCommand()
+{
+    Performance::Scope scope("cpu.monitor.command_poll_ms");
+    static auto nextPoll = Performance::Clock::time_point{};
+    const auto now = Performance::Clock::now();
+    if (now < nextPoll)
+    {
+        return;
+    }
+    nextPoll = now + std::chrono::milliseconds(200);
+    const auto path = RuntimeFiles::Path(L"world_monitor_command.txt");
+    if (path.empty())
+    {
+        return;
+    }
+    std::ifstream command(path.c_str());
+    if (!command)
+    {
+        return;
+    }
+    std::string id, session, action, value, extra;
+    command >> id >> session >> action >> value;
+    const bool complete = !(command >> extra);
+    command.close();
+    DeleteFileW(path.c_str());
+    if (!complete || session != WorldMonitor::SessionId() || id.empty() || id.size() > 30 ||
+        !std::all_of(id.begin(), id.end(), [](unsigned char c) { return c >= '0' && c <= '9'; }))
+    {
+        return;
+    }
+    auto& status = WorldMonitor::LastControl();
+    if (status.commandId == id)
+    {
+        return;
+    }
+    status.commandId = id;
+    if (action == "level" && !value.empty() && value.size() <= 2 &&
+        std::all_of(value.begin(), value.end(),
+                    [](unsigned char c) { return c >= '0' && c <= '9'; }))
+    {
+        const int level = std::stoi(value);
+        if (level >= 1 && level <= Rpg::LevelCap)
+        {
+            SetMonitorLevel(level);
+            status.message = "레벨 " + std::to_string(level) + " 적용 완료";
+            return;
+        }
+    }
+    else if ((action == "gold" || action == "health_potions" ||
+              action == "mana_potions") &&
+             !value.empty() && value.size() <= 7 &&
+             std::all_of(value.begin(), value.end(),
+                         [](unsigned char c) { return c >= '0' && c <= '9'; }))
+    {
+        const int amount = std::stoi(value);
+        if (SetMonitorResource(action, amount))
+        {
+            const char* name = action == "gold" ? "골드"
+                               : action == "health_potions" ? "체력 물약"
+                                                              : "마나 물약";
+            status.message = std::string(name) + " " + std::to_string(amount) + " 적용 완료";
+            return;
+        }
+    }
+    else if (action == "quest" && SetMonitorQuest(value))
+    {
+        status.message = "퀘스트 이동 완료 · 이전 단계 완료 처리";
+        return;
+    }
+    status.message = "요청을 적용하지 못했습니다.";
 }
 
 void RenderScene()
@@ -198,6 +496,10 @@ void RenderScene()
     {
         ParkQuest::Draw();
     }
+    else if (activeScene == GameScene::Subway)
+    {
+        SubwayQuest::Draw();
+    }
     else
     {
         QuestTwo::Draw();
@@ -213,11 +515,13 @@ void RenderScene()
                             : activeScene == GameScene::World   ? "world"
                             : activeScene == GameScene::Hunting ? "level_one"
                             : activeScene == GameScene::Park    ? "park"
+                            : activeScene == GameScene::Subway  ? "subway"
                                                                 : "quest_two";
     profiler.Count(activeScene == GameScene::Prologue  ? "frame.scene.prologue"
                    : activeScene == GameScene::World   ? "frame.scene.world"
                    : activeScene == GameScene::Hunting ? "frame.scene.level_one"
                    : activeScene == GameScene::Park    ? "frame.scene.park"
+                   : activeScene == GameScene::Subway  ? "frame.scene.subway"
                                                        : "frame.scene.quest_two");
     profiler.Frame(interval, sceneName, g_Renderer->LastFrameStats().frame);
 }
@@ -233,6 +537,8 @@ void Tick(double now)
     }
     const float dt = static_cast<float>((std::min)(elapsed, .05));
     previousTime = now;
+
+    ProcessMonitorCommand();
 
     if (activeScene == GameScene::Prologue)
     {
@@ -312,6 +618,17 @@ void Tick(double now)
                 activeScene = GameScene::Park;
                 glfwSetWindowTitle(window, "마법소녀 - 별빛 중앙공원");
             }
+            else if (request == Tutorial::SubwaySceneRequest)
+            {
+                Rpg::Progress progress = Tutorial::worldGrowth;
+                QuestTwo::ShopProgress(progress);
+                CaptureGrowth();
+                progress.SyncGrowth(Tutorial::worldGrowth);
+                SubwayQuest::Open(*g_Renderer, Tutorial::VisualModels(), progress);
+                ApplyRestock(GameScene::Subway);
+                activeScene = GameScene::Subway;
+                glfwSetWindowTitle(window, "마법소녀 - 5장: 마지막 열차");
+            }
             else if (request == Tutorial::HuntingSceneRequest)
             {
                 CaptureGrowth();
@@ -365,6 +682,25 @@ void Tick(double now)
             }
         }
     }
+    else if (activeScene == GameScene::Subway)
+    {
+        SubwayQuest::Update(dt);
+        if (SubwayQuest::ConsumeExit())
+        {
+            if (SubwayQuest::Defeated())
+            {
+                OpenRecoveryWorld(GameScene::Subway, SubwayQuest::Progress());
+            }
+            else
+            {
+                OpenWorld();
+                const auto& station = CoastalWorld::Buildings()[5];
+                Tutorial::player = {CoastalWorld::DoorX(station),
+                                    CoastalWorld::DoorY(station) + 1.f};
+                Tutorial::Say(Tutorial::MiaQuestObjective());
+            }
+        }
+    }
     else if (activeScene == GameScene::QuestTwo)
     {
         QuestTwo::Update(dt);
@@ -394,13 +730,35 @@ void Tick(double now)
         const char* active = activeScene == GameScene::World      ? "world"
                              : activeScene == GameScene::Hunting  ? "hunting"
                              : activeScene == GameScene::Park     ? "park"
+                             : activeScene == GameScene::Subway   ? "subway"
                              : activeScene == GameScene::Prologue ? "story"
                                                                   : "quest_two";
+        const char* quest = activeScene == GameScene::Prologue ? Prologue::QuestTitle()
+                            : activeScene == GameScene::QuestTwo ? "2장 · 학교에 숨어든 것"
+                            : activeScene == GameScene::Park ? "4장 · 공원의 검은 흔적"
+                            : activeScene == GameScene::Subway ? "5장 · 마지막 열차"
+                            : !QuestTwo::Finished() ? Prologue::QuestTitle()
+                            : Tutorial::chapterFiveComplete
+                                ? "5장 완료 · 큰 검은 조각"
+                            : Tutorial::miaQuest == Tutorial::MiaQuest::Complete
+                                ? "5장 · 마지막 열차"
+                            : Tutorial::miaQuest >= Tutorial::MiaQuest::VisitPark
+                                ? "4장 · 공원의 검은 흔적"
+                                : "3장 · 미아와 검은 조각";
+        const int currentLevel = activeScene == GameScene::Prologue ? Prologue::Progress().stats.level
+                                 : activeScene == GameScene::QuestTwo ? QuestTwo::Progress().stats.level
+                                 : activeScene == GameScene::Park ? ParkQuest::Progress().stats.level
+                                 : activeScene == GameScene::Subway ? SubwayQuest::Progress().stats.level
+                                 : activeScene == GameScene::Hunting ? LevelOne::Progress().stats.level
+                                                                     : Tutorial::worldGrowth.stats.level;
+        const Rpg::Progress supplies = CurrentSupplies();
         WorldMonitor::Publish(active,
                               {Tutorial::MonitorSnapshot(), LevelOne::MonitorSnapshot(),
                                Prologue::MonitorSnapshot(), QuestTwo::MonitorSnapshot(),
-                               ParkQuest::MonitorSnapshot()},
-                              g_Renderer->LastFrameStats().Total());
+                               ParkQuest::MonitorSnapshot(), SubwayQuest::MonitorSnapshot()},
+                              g_Renderer->LastFrameStats().Total(),
+                              currentLevel, quest, supplies.coins, supplies.potions,
+                              supplies.manaPotions);
     }
 }
 
@@ -416,6 +774,7 @@ void Resize(GLFWwindow*, int w, int h)
     Prologue::Resize(w, h);
     QuestTwo::Resize(w, h);
     ParkQuest::Resize(w, h);
+    SubwayQuest::Resize(w, h);
     if (g_Renderer)
         g_Renderer->Resize(w, h);
 }
@@ -438,6 +797,10 @@ void GameKey(unsigned char k, bool pressed)
     {
         ParkQuest::Key(k, pressed);
     }
+    else if (activeScene == GameScene::Subway)
+    {
+        SubwayQuest::Key(k, pressed);
+    }
     else
     {
         QuestTwo::Key(k, pressed);
@@ -451,6 +814,14 @@ void SpecialKey(int key)
          key == GLFW_KEY_F6 || key == GLFW_KEY_F7))
     {
         LeavePark();
+    }
+    if (activeScene == GameScene::Subway &&
+        (key == GLFW_KEY_F1 || key == GLFW_KEY_F2 || key == GLFW_KEY_F3 || key == GLFW_KEY_F4 ||
+         key == GLFW_KEY_F6 || key == GLFW_KEY_F7))
+    {
+        QuestTwo::StoreParkProgress(SubwayQuest::Progress(), false);
+        Tutorial::chapterFiveComplete =
+            Tutorial::chapterFiveComplete || SubwayQuest::Completed();
     }
     if (key == GLFW_KEY_F7)
     {
@@ -503,6 +874,7 @@ void SpecialKey(int key)
     Tutorial::paused = true;
     Prologue::Pause();
     QuestTwo::Pause();
+    SubwayQuest::Pause();
     if (key == GLFW_KEY_F4)
     {
         OpenQuestTwo();
@@ -563,6 +935,7 @@ void Iconified(GLFWwindow*, int iconified)
         Prologue::Pause();
         QuestTwo::Pause();
         ParkQuest::Pause();
+        SubwayQuest::Pause();
     }
 }
 

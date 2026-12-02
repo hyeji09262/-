@@ -342,8 +342,6 @@ void BuildScene()
                                                        world.scale * 1.25f * Scale(),
                                                        world.scale * 1.25f * Scale());
                                });
-        Label("tv/name", {television.x, television.y, 112}, "TV · 아침 뉴스 [E]", &root);
-        Label("door/name", {door.x, door.y, 112}, "현관 [E]", &root);
     }
     else if (builtAlley)
     {
@@ -694,8 +692,8 @@ void DrawHud()
     Panel(22, 20, 810, 164, {.08f, .10f, .18f, .94f});
     Panel(22, 20, 4, 164, objectiveColor);
     Text(42, 53,
-         quest.epilogueComplete ? "메인 퀘스트 1 완료 · 다음 날 학교"
-         : quest.active         ? "메인 퀘스트 1 · 연락이 끊긴 친구"
+         quest.epilogueComplete ? "1장 완료 · 다음 날 학교"
+         : quest.active         ? "1장 · 연락이 끊긴 친구"
          : story.IsHome()       ? "프롤로그 · 평범한 아침"
                                 : "프롤로그 · 학교의 소문",
          25, pink);
@@ -747,7 +745,7 @@ void DrawHud()
     Text(42, 740,
          magicAvailable
              ? "WASD 이동 · Space 점프 · J 공격 · K/L 스킬 · U/I 물약 · E 대화"
-             : "WASD 이동 | Shift 달리기 | 스페이스 점프 | E 상호작용 | Z 물약(퀘스트 중)",
+             : "WASD 이동 · Shift 달리기 · Space 점프 · E 상호작용",
          18);
     Text(
         42, 769,
@@ -780,7 +778,10 @@ void DrawHud()
             p.x, p.y,
             Distance(player, target) <= 2.3f &&
                     (!quest.active || quest.Current().event == MainQuest::Event::Interact)
-                ? (story.step == Step::LeaveHome && !quest.active ? "집 밖으로 [E]" : "[E] 상호작용")
+                ? (!quest.active && story.step == Step::News
+                       ? "TV 뉴스 보기 [E]"
+                       : story.step == Step::LeaveHome && !quest.active ? "집 밖으로 [E]"
+                                                                         : "[E] 상호작용")
                 : (story.step == Step::LeaveHome && !quest.active ? "집 출구" : "목표"),
             16 * Scale(), 0, 0, 0, true);
     }
@@ -1041,6 +1042,13 @@ const Rpg::Progress& Progress()
     return quest.progress;
 }
 
+const char* QuestTitle()
+{
+    return quest.epilogueComplete ? "2장 · 학교에 숨어든 것"
+           : quest.active       ? "1장 · 연락이 끊긴 친구"
+                                : "프롤로그 · 평범한 아침";
+}
+
 void SyncGrowth(const Rpg::Progress& source)
 {
     const auto previous = quest.progress.stats;
@@ -1050,6 +1058,29 @@ void SyncGrowth(const Rpg::Progress& source)
         combat.health += quest.progress.stats.maxHealth - previous.maxHealth;
         combat.mana += quest.progress.stats.maxMana - previous.maxMana;
     }
+}
+
+void SetMonitorSupplies(const Rpg::Progress& source)
+{
+    quest.progress.coins = source.coins;
+    quest.progress.potions = source.potions;
+    quest.progress.manaPotions = source.manaPotions;
+}
+
+void SetMonitorQuest(bool mainOneComplete, const Rpg::Progress& progress)
+{
+    Reset();
+    story.step = Step::Complete;
+    quest.active = true;
+    quest.progress = progress;
+    if (mainOneComplete)
+    {
+        quest.step = QuestStep::Complete;
+        quest.fragments = 4;
+        quest.rewardClaimed = true;
+        quest.epilogueComplete = true;
+    }
+    EnterQuestStep(true);
 }
 
 void Restock(int healthPotions, int manaPotions)
@@ -1146,7 +1177,7 @@ WorldMonitor::Scene MonitorSnapshot()
 {
     WorldMonitor::Scene snapshot;
     snapshot.id = "story";
-    snapshot.name = "프롤로그 · 메인 스토리";
+    snapshot.name = QuestTitle();
     snapshot.paused = paused;
     snapshot.objective = quest.epilogueComplete ? "#18 완료 / 다음 퀘스트 활성화"
                          : quest.active         ? quest.Current().text
