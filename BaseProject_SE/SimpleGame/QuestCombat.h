@@ -89,11 +89,20 @@ struct Shot
     Point wandFacing{};
 };
 
+struct DamageNumber
+{
+    Point position;
+    int amount = 0;
+    float age = 0;
+    unsigned id = 0;
+};
+
 class Combat
 {
   public:
     std::vector<Enemy> enemies;
     std::vector<Shot> shots;
+    std::vector<DamageNumber> damageNumbers;
     float health = 60, mana = 30;
     float hurt = 0, cast = 0, attackCooldown = 0;
     float burst = 0, burstCooldown = 0;
@@ -101,6 +110,7 @@ class Combat
     float starfall = 0, starfallCooldown = 0;
     Point starfallOrigin;
     unsigned nextShot = 1;
+    unsigned nextDamageNumber = 1;
     bool castMirror = false;
     Point castDirection{.70710678f, -.70710678f};
     bool variedSkills = false;
@@ -121,6 +131,8 @@ class Combat
         poisonZones.clear();
         actions = PlayerActions{};
         shots.clear();
+        damageNumbers.clear();
+        nextDamageNumber = 1;
         hurt = cast = attackCooldown = burst = burstCooldown = 0;
         starfall = starfallCooldown = 0;
         health = float(quest.progress.stats.maxHealth);
@@ -160,6 +172,12 @@ class Combat
         if (enemy.health <= 0)
         {
             return;
+        }
+        if (damageNumbers.size() < 64)
+        {
+            damageNumbers.push_back(
+                {enemy.position, (std::max)(1, int(std::round(damage))), 0, nextDamageNumber++});
+            Performance::Profiler::Get().Count("combat.damage_popups_spawned_count");
         }
         enemy.health -= damage;
         if (enemy.health <= 0)
@@ -345,6 +363,17 @@ class Combat
     void Update(float dt, Point& player, State& quest, const Collision& walkable)
     {
         Performance::Scope scope("cpu.quest.combat_update_ms");
+        for (auto& number : damageNumbers)
+        {
+            number.age += dt;
+        }
+        damageNumbers.erase(
+            std::remove_if(damageNumbers.begin(), damageNumbers.end(),
+                           [](const DamageNumber& number)
+                           {
+                               return number.age >= .85f;
+                           }),
+            damageNumbers.end());
         if (Dead())
         {
             return;

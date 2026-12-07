@@ -666,11 +666,17 @@ void Interact()
 void StatusBar(float x, float y, const std::string& label, float value, float maximum, Color color)
 {
     const float ratio = (std::max)(0.f, (std::min)(1.f, value / (std::max)(1.f, maximum)));
-    Text(x - 7, y, label, 18, paper);
+    const float centerX = x + 11;
+    const auto centeredText = [&](float baseline, const std::string& message, float size)
+    {
+        Text(centerX - graphics->MeasureText(message, size * Scale()) / (2 * Scale()),
+             baseline, message, size, paper);
+    };
+    centeredText(y, label, 18);
     Panel(x, y + 12, 22, 280, {.20f, .22f, .30f, 1});
     Panel(x, y + 12 + 280 * (1 - ratio), 22, 280 * ratio, color);
-    Text(x - 8, y + 311, std::to_string(int(value)) + "/" + std::to_string(int(maximum)), 14,
-         paper);
+    centeredText(y + 311,
+                 std::to_string(int(value)) + "/" + std::to_string(int(maximum)), 14);
 }
 
 void DialoguePanel(const std::string& speaker, const std::string& message,
@@ -698,20 +704,27 @@ void DrawHud()
                                 : "프롤로그 · 학교의 소문",
          25, pink);
     Text(42, 87,
-         quest.epilogueComplete ? "[E] 또는 [F4] 학교에 숨어든 것 시작/이어하기"
+         quest.epilogueComplete ? "[E]로 학교에 숨어든 것 시작/이어하기"
          : quest.active         ? quest.Current().text
                                 : story.Objective(),
          19, objectiveColor);
     if (quest.active)
     {
-        Text(42, 121, "레벨 " + std::to_string(quest.progress.stats.level) + " · 골드 " +
+        Text(42, 121, "레벨 " + std::to_string(quest.progress.stats.level) + " · 경험치 " +
+                          std::to_string(quest.progress.ExperienceInLevel()) + "/" +
+                          std::to_string(Rpg::Progress::RequiredExperience(
+                              quest.progress.stats.level)) + " · 골드 " +
                           std::to_string(quest.progress.coins), 17);
         Panel(22, 212, 152, 354, {.06f, .08f, .15f, .96f});
-        StatusBar(48, 231, "체력", combat.health, float(quest.progress.stats.maxHealth), pink);
-        StatusBar(112, 231, "마나", combat.mana, float(quest.progress.stats.maxMana),
+        StatusBar(55, 231, "체력", combat.health, float(quest.progress.stats.maxHealth), pink);
+        StatusBar(119, 231, "마나", combat.mana, float(quest.progress.stats.maxMana),
                   {.52f, .65f, .98f});
-        Text(34, 560, "[U] " + std::to_string(quest.progress.potions) + "개", 15);
-        Text(98, 560, "[I] " + std::to_string(quest.progress.manaPotions) + "개", 15);
+        const std::string healthPotions = "[U] " + std::to_string(quest.progress.potions) + "개";
+        const std::string manaPotions = "[I] " + std::to_string(quest.progress.manaPotions) + "개";
+        Text(66 - graphics->MeasureText(healthPotions, 15 * Scale()) / (2 * Scale()),
+             560, healthPotions, 15);
+        Text(130 - graphics->MeasureText(manaPotions, 15 * Scale()) / (2 * Scale()),
+             560, manaPotions, 15);
         Text(540, 121,
              "[U] 물약 " + std::to_string(quest.progress.potions) + "  ·  검은 조각 " +
                  std::to_string(quest.fragments),
@@ -749,7 +762,7 @@ void DrawHud()
          18);
     Text(
         42, 769,
-        "방향키 카메라 · C 복귀 · ESC 메뉴 | F1 마을 · F2 사냥 · F3 이야기 · F4 퀘스트2 · F5 로그 · F7 미아",
+        "방향키 카메라 · ESC 메뉴",
         15, pink);
 
     if (story.IsHome() && time < 7 && !story.dialogueOpen)
@@ -814,6 +827,12 @@ void DrawHud()
             Text(360, 392, "그리고 다음 날, 학교…", 25);
             Text(230, 470, "퀘스트 보상 · 검은 조각 +3 / 경험치 +" +
                               std::to_string(Rpg::AlleyQuestExperience) + " / 골드 +100", 20);
+            Text(230, 510,
+                 "현재 레벨 " + std::to_string(quest.progress.stats.level) + " · 경험치 " +
+                     std::to_string(quest.progress.ExperienceInLevel()) + "/" +
+                     std::to_string(Rpg::Progress::RequiredExperience(
+                         quest.progress.stats.level)),
+                 20, pink);
         }
         else if (!quest.epilogueComplete)
         {
@@ -826,7 +845,7 @@ void DrawHud()
         {
             Panel(320, 220, 850, 90, {.08f, .07f, .16f, .94f});
             Text(340, 256, "#18 완료 · 새 퀘스트: 학교에 숨어든 것", 23, objectiveColor);
-            Text(340, 290, "[E] 또는 [F4] 학교 내부 조사와 체육관 전투로 이어집니다.", 18);
+            Text(340, 290, "[E]로 학교 내부 조사와 체육관 전투로 이어집니다.", 18);
         }
     }
     if (quest.active && quest.step == QuestStep::Transform)
@@ -838,14 +857,14 @@ void DrawHud()
     {
         Panel(260, 300, 760, 220, {.10f, .04f, .12f, .97f});
         Text(300, 356, "쓰러졌습니다", 30, pink);
-        Text(300, 405, "[N] 다시 도전", 23);
+        Text(300, 405, "[E] 다시 도전", 23);
         Text(300, 450, "[M] 마을로 돌아가기 · 물약 정비", 23);
     }
     else if (paused)
     {
         Panel(260, 245, 760, 320, {.06f, .07f, .13f, .98f});
         Text(310, 305, "프롤로그 일시정지", 30, pink);
-        Text(310, 365, quest.active ? "ESC 계속하기 / N 현재 단계 재시도" : "ESC 계속하기",
+        Text(310, 365, quest.active ? "ESC 계속하기 / E 현재 단계 재시도" : "ESC 계속하기",
              23);
     }
 }
@@ -887,9 +906,9 @@ void DrawQuestActors()
               quest.epilogueComplete ? "루미 [F]" : "루미", &lumi);
         if (!quest.epilogueComplete)
         {
-            auto& shard = PlaceModel("ending/fragment", {player.x - .5f, player.y, 35},
+            auto& shard = PlaceModel("ending/fragment", {player.x - .5f, player.y, 29, 1.1f},
                                      ModelId::BlackFragment);
-            PlaceGlow("ending/fragment/glow", {}, 45 + 12 * std::sin(time * 9), &shard);
+            PlaceGlow("ending/fragment/glow", {}, 22 + 6 * std::sin(time * 9), &shard);
         }
         return;
     }
@@ -899,8 +918,8 @@ void DrawQuestActors()
     }
     if (quest.step == QuestStep::Fragment)
     {
-        auto& shard = PlaceModel("clue/fragment", {5, 8}, ModelId::BlackFragment);
-        PlaceGlow("clue/fragment/glow", {0, 0, 17}, 40, &shard);
+        auto& shard = PlaceModel("clue/fragment", {5, 8, 24, 1.1f}, ModelId::BlackFragment);
+        PlaceGlow("clue/fragment/glow", {0, 0, 10}, 25, &shard);
     }
     if (quest.step <= QuestStep::Bag)
     {
@@ -1304,10 +1323,6 @@ void Key(unsigned char key, bool down)
     {
         lumiTalkTime = lumiTalkTime > 0 ? 0.f : 3.5f;
     }
-    else if (key == 'c')
-    {
-        cameraOffset = {0, 0};
-    }
     else if (!story.dialogueOpen && !questDialogue && quest.active && key == CombatKeys::HealthPotion)
     {
         combat.UsePotion(quest);
@@ -1477,6 +1492,7 @@ void Draw()
         PlaceGlow("player/transform", {0, 0, 40}, morph.glow, &actor, RenderLayer::Shadow);
     }
     DrawQuestActors();
+    CombatEffects::DamagePopups(scene, *graphics, combat.damageNumbers, Scale(), Project);
     if (!quest.active && story.step == Step::LeaveHome)
     {
         const bool ready = Distance(player, door) < 2.f && jumpHeight <= 0;

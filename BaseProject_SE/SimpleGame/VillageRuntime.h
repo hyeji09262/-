@@ -5,7 +5,7 @@ struct VillageVisit
 {
     Vec position{31, 26};
     Vec facing{.70710678f, -.70710678f};
-    int health = 5;
+    int health = 60;
     float magic = 30;
     int healthPotions = 5;
     int magicPotions = 5;
@@ -16,6 +16,21 @@ struct VillageVisit
 };
 
 static std::array<VillageVisit, 2> visits;
+
+inline void SyncWorldVitals(int previousMaxHealth, int previousMaxMana)
+{
+    const int healthIncrease = worldGrowth.stats.maxHealth - previousMaxHealth;
+    const int manaIncrease = worldGrowth.stats.maxMana - previousMaxMana;
+    int& currentHealth = exploration ? hp : visits[1].health;
+    float& currentMana = exploration ? mana : visits[1].magic;
+    if (currentHealth > 0)
+    {
+        currentHealth = (std::max)(0, (std::min)(worldGrowth.stats.maxHealth,
+                                                currentHealth + healthIncrease));
+    }
+    currentMana = (std::max)(0.f, (std::min)(float(worldGrowth.stats.maxMana),
+                                             currentMana + manaIncrease));
+}
 
 enum class MiaQuest
 {
@@ -119,11 +134,16 @@ inline void TalkToMia()
         miaQuest = MiaQuest::ShowFragment;
         break;
     case MiaQuest::ShowFragment:
+    {
+        const int previousMaxHealth = worldGrowth.stats.maxHealth;
+        const int previousMaxMana = worldGrowth.stats.maxMana;
         worldGrowth.Award(Rpg::MiaQuestExperience);
+        SyncWorldVitals(previousMaxHealth, previousMaxMana);
         Say("미아: 별빛 중앙공원에서 같은 마력이 느껴졌어. · 경험치 +" +
             std::to_string(Rpg::MiaQuestExperience));
         miaQuest = MiaQuest::VisitPark;
         break;
+    }
     case MiaQuest::VisitPark:
     case MiaQuest::ParkIncident:
         Say("미아: 중앙공원에 들어가 봐. 가까워지면 조각이 반응할 거야.");
@@ -413,8 +433,8 @@ inline bool BuildingInteraction()
         }
         else if (building.interior == 4)
         {
-            hp = 5;
-            mana = 30;
+            hp = exploration ? worldGrowth.stats.maxHealth : 5;
+            mana = exploration ? float(worldGrowth.stats.maxMana) : 30.f;
             Say("병원에서 치료받았습니다. 체력과 마나가 회복됐습니다.");
         }
         else if (building.interior == 6)

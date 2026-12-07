@@ -1,9 +1,11 @@
 #pragma once
 
 #include "PlayerActions.h"
+#include "Profiler.h"
 #include "Renderer.h"
 #include "SceneGraph.h"
 #include <cmath>
+#include <string>
 
 namespace CombatEffects
 {
@@ -19,6 +21,34 @@ void Spark(Renderer& renderer, Point p, float width, float height, Color color, 
                       color.r, color.g, color.b, alpha);
     renderer.Triangle(p.x - width, p.y, p.x + width, p.y, p.x, p.y + height,
                       color.r, color.g, color.b, alpha);
+}
+
+template <typename DamageNumbers, typename Project>
+void DamagePopups(Game::SceneGraph& scene, Renderer& renderer, const DamageNumbers& numbers,
+                  float scale, Project project)
+{
+    Performance::Scope scope("cpu.combat.damage_popups_sync_ms");
+    for (const auto& number : numbers)
+    {
+        const float early = (std::min)(1.f, number.age / .18f);
+        const float rise = number.age < .18f
+                               ? 35.f * early + 8.f * std::sin(early * 3.14159265f)
+                               : 35.f + 24.f * (number.age - .18f) / .67f;
+        const float fade = (std::min)(1.f, (.85f - number.age) / .25f);
+        const float size = (26.f + 8.f * (1.f - early)) * scale;
+        const std::string label = std::to_string(number.amount);
+        scene.Place(
+            "damage/" + std::to_string(number.id),
+            {number.position.x, number.position.y, 72.f + rise}, Game::RenderLayer::Overlay,
+            [&renderer, project, size, fade, label](const Game::Actor&,
+                                                     const Game::Transform& world)
+            {
+                const auto center = project(world);
+                const float x = center.x - renderer.MeasureText(label, size) * .5f;
+                renderer.Text(x + 2.f, center.y + 2.f, label, size, .12f, .06f, .18f, fade);
+                renderer.Text(x, center.y, label, size, 1.f, .82f, .36f, fade);
+            });
+    }
 }
 
 template <typename Project>

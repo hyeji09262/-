@@ -549,9 +549,12 @@ void PrimitiveModels::Generate()
     Ellipse(lumi, 4, -23, 2, 3, hair);
     Star(lumi, 0, -12, 6, gold);
     auto& fragment = m_Models[static_cast<int>(ModelId::BlackFragment)];
-    Triangle(fragment, 0, -24, -9, -6, 0, 0, {.12f, .08f, .18f, 1});
-    Triangle(fragment, 0, -24, 9, -6, 0, 0, {.40f, .19f, .55f, 1});
-    Triangle(fragment, 0, -24, 2, -8, 0, 0, {.81f, .40f, .92f, 1});
+    Rect(fragment, -4, -29, 8, 4, {.56f, .37f, .67f, 1});
+    Rect(fragment, -2, -25, 4, 8, {.29f, .18f, .39f, 1});
+    Triangle(fragment, 0, -19, -11, -2, 11, -2, {.61f, .42f, .74f, 1});
+    Triangle(fragment, 0, -16, -8, -4, 8, -4, {.12f, .08f, .19f, 1});
+    Triangle(fragment, -2, -14, -7, -5, -3, -5, {.53f, .32f, .69f, 1});
+    Rect(fragment, -11, -2, 22, 3, {.33f, .20f, .45f, 1});
     auto& bag = m_Models[static_cast<int>(ModelId::YunaBag)];
     Ellipse(bag, 0, -22, 8, 6, dark);
     Rect(bag, -13, -23, 26, 23, {.70f, .37f, .30f, 1});

@@ -7,6 +7,6 @@ constexpr char Burst = 'k';
 constexpr char Starfall = 'l';
 constexpr char HealthPotion = 'u';
 constexpr char ManaPotion = 'i';
-constexpr char Retry = 'n';
+constexpr char Retry = 'e';
 constexpr char ReturnToTown = 'm';
 } // namespace CombatKeys

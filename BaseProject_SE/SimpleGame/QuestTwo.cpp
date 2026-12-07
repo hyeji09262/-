@@ -540,7 +540,7 @@ void DrawHud()
                       std::to_string(story.progress.coins), 18);
     if (!available)
     {
-        Text(42, 90, "F3에서 퀘스트 1과 다음 날 1학년 1반의 마지막 대화를 완료하세요.", 20, gold);
+        Text(42, 90, "1장을 완료한 뒤 학교에서 이야기를 이어가세요.", 20, gold);
         return;
     }
     Text(42, 88,
@@ -573,7 +573,7 @@ void DrawHud()
     Text(42, 740,
          "WASD 이동 · Shift 달리기 · J 공격 · K 별빛 폭발 (10) · L 별빛 낙하 (8) · U/I 물약 · E 조사", 17);
     Text(42, 770,
-         "ESC 메뉴 · N 재시도 · F1 마을 · F2 사냥터 · F3 이전 이야기 · F4 퀘스트2 · F6 마을", 16,
+         "ESC 메뉴 · 노란 목표에서 [E] 조사/이동", 16,
          pink);
     if (!paused && !combat.Dead() && dialogue.empty() && (!story.Fighting() || awaitingHall) &&
         !transformation.Active() && story.step != Step::Reaction && available)
@@ -707,7 +707,7 @@ void DrawHud()
     {
         Panel(300, 270, 700, 160);
         Text(330, 318, combat.Dead() ? "쓰러졌습니다" : "메인 퀘스트 2 · 일시정지", 27, pink);
-        Text(330, 363, "[N] 다시 도전", 21);
+        Text(330, 363, "[E] 다시 도전", 21);
         Text(330, 401, combat.Dead() ? "[M] 마을로 돌아가기 · 물약 정비" : "[ESC] 계속하기", 17);
     }
 }
@@ -1172,6 +1172,13 @@ void Draw()
             }
         }
         auto& hero = graph.Place("hero", {player.x, player.y}, RenderLayer::World);
+        if (story.step == Step::Fragment)
+        {
+            auto& fragment = Model("gym/black_fragment",
+                                   {Places::Fragment.x, Places::Fragment.y, 25, 1.1f},
+                                   ModelId::BlackFragment);
+            Glow("gym/black_fragment/glow", {0, 0, 8}, 28.f, &fragment);
+        }
         Model("hero/shadow", {}, ModelId::Shadow, &hero, false, RenderLayer::Shadow);
         bool magical = magicalForm;
         ModelId model =
@@ -1357,6 +1364,7 @@ void Draw()
             }
         }
         CombatEffects::Spells(graph, *graphics, combat, Scale(), Project);
+        CombatEffects::DamagePopups(graph, *graphics, combat.damageNumbers, Scale(), Project);
         CombatEffects::Recovery(graph, *graphics, hero, combat.actions, combat.actions.height,
                                 Scale(), Project);
     }

@@ -41,6 +41,8 @@ static Rpg::Progress huntingRecoveryShop;
 void CaptureGrowth()
 {
     auto& growth = Tutorial::worldGrowth;
+    const int previousMaxHealth = growth.stats.maxHealth;
+    const int previousMaxMana = growth.stats.maxMana;
     switch (activeScene)
     {
     case GameScene::Prologue:
@@ -61,6 +63,7 @@ void CaptureGrowth()
     case GameScene::World:
         break;
     }
+    Tutorial::SyncWorldVitals(previousMaxHealth, previousMaxMana);
 }
 
 void LeavePark()
@@ -135,11 +138,11 @@ void OpenRecoveryWorld(GameScene source, const Rpg::Progress& progress)
         huntingRecoveryShop = progress;
         Tutorial::recoveryShop = &huntingRecoveryShop;
     }
-    const char* next = source == GameScene::Prologue ? "정비 후 [F3] 골목 전투"
-                       : source == GameScene::QuestTwo ? "정비 후 [F4] 학교 전투"
+    const char* next = source == GameScene::Prologue ? "정비 후 노란 목표를 따라 골목으로"
+                       : source == GameScene::QuestTwo ? "정비 후 별빛 학교로"
                        : source == GameScene::Park ? "정비 후 중앙공원 입구 [E]"
                        : source == GameScene::Subway ? "정비 후 별빛역 입구 [E]"
-                                                  : "정비 후 [F2] 사냥터";
+                                                  : "정비 후 별빛 숲 사냥터 입구로";
     Tutorial::Say(std::string("별빛 편의점 입장 [E] · ") + next);
 }
 
@@ -196,12 +199,15 @@ void SetMonitorLevel(int level)
 {
     CaptureGrowth();
     auto& progress = Tutorial::worldGrowth;
+    const int previousMaxHealth = progress.stats.maxHealth;
+    const int previousMaxMana = progress.stats.maxMana;
     progress.totalExperience = 0;
     for (int current = 1; current < level; ++current)
     {
         progress.totalExperience += Rpg::Progress::RequiredExperience(current);
     }
     progress.Recalculate();
+    Tutorial::SyncWorldVitals(previousMaxHealth, previousMaxMana);
     Prologue::SyncGrowth(progress);
     QuestTwo::SyncGrowth(progress);
     ParkQuest::SyncGrowth(progress);
@@ -360,10 +366,27 @@ bool SetMonitorQuest(const std::string& target)
     Tutorial::potions = progress.potions;
     Tutorial::manaPotions = progress.manaPotions;
 
-    if (stage <= 1)
+    if (stage == 0)
     {
         activeScene = GameScene::Prologue;
         Prologue::ResumeFromWorld();
+    }
+    else if (stage == 1)
+    {
+        activeScene = GameScene::World;
+        OpenWorld();
+        Tutorial::LeaveBuilding();
+        float objectiveX = 0;
+        float objectiveY = 0;
+        int person = 0;
+        std::string objective;
+        if (Prologue::WorldObjective(objectiveX, objectiveY, person, objective))
+        {
+            Tutorial::player = {objectiveX - 1.f, objectiveY + 1.f};
+            Tutorial::Say(objective);
+        }
+        Tutorial::potions = progress.potions;
+        Tutorial::manaPotions = progress.manaPotions;
     }
     else if (stage == 2)
     {
@@ -393,10 +416,16 @@ bool SetMonitorQuest(const std::string& target)
         Tutorial::player = {CoastalWorld::DoorX(building), CoastalWorld::DoorY(building)};
     }
     Tutorial::worldGrowth = progress;
+    if (activeScene == GameScene::World)
+    {
+        Tutorial::hp = progress.stats.maxHealth;
+        Tutorial::mana = float(progress.stats.maxMana);
+    }
     glfwSetWindowTitle(window, stage == 6 ? "마법소녀 - 5장: 마지막 열차"
                                 : stage == 4 ? "마법소녀 - 4장: 공원의 검은 흔적"
                                 : stage == 2 ? "마법소녀 - 2장: 학교에 숨어든 것"
-                                : stage <= 1 ? "마법소녀 - 프롤로그 / 1장"
+                                : stage == 1 ? "마법소녀 - 1장: 연락이 끊긴 친구"
+                                : stage == 0 ? "마법소녀 - 프롤로그"
                                              : "마법소녀 - 별빛 마을");
     return true;
 }
@@ -809,98 +838,15 @@ void GameKey(unsigned char k, bool pressed)
 
 void SpecialKey(int key)
 {
-    if (activeScene == GameScene::Park &&
-        (key == GLFW_KEY_F1 || key == GLFW_KEY_F2 || key == GLFW_KEY_F3 || key == GLFW_KEY_F4 ||
-         key == GLFW_KEY_F6 || key == GLFW_KEY_F7))
-    {
-        LeavePark();
-    }
-    if (activeScene == GameScene::Subway &&
-        (key == GLFW_KEY_F1 || key == GLFW_KEY_F2 || key == GLFW_KEY_F3 || key == GLFW_KEY_F4 ||
-         key == GLFW_KEY_F6 || key == GLFW_KEY_F7))
-    {
-        QuestTwo::StoreParkProgress(SubwayQuest::Progress(), false);
-        Tutorial::chapterFiveComplete =
-            Tutorial::chapterFiveComplete || SubwayQuest::Completed();
-    }
-    if (key == GLFW_KEY_F7)
-    {
-        OpenWorld();
-        Tutorial::LeaveBuilding();
-        std::fill(Tutorial::keys, Tutorial::keys + 256, false);
-        Tutorial::actions.height = Tutorial::actions.velocity = 0;
-        Tutorial::spells.clear();
-        Tutorial::particles.clear();
-        Tutorial::miaQuestShortcut = true;
-        const int destination = Tutorial::MiaQuestDestination();
-        const auto& building =
-            CoastalWorld::Buildings()[destination >= 0 ? destination : Tutorial::StoryPark];
-        Tutorial::player = {CoastalWorld::DoorX(building), CoastalWorld::DoorY(building)};
-        Tutorial::Say(Tutorial::MiaQuestObjective());
-        return;
-    }
-    if (key == GLFW_KEY_F6 || key == GLFW_KEY_F1)
-    {
-        OpenWorld();
-        return;
-    }
-    if (key == GLFW_KEY_F3)
-    {
-        float x, y;
-        int person;
-        std::string objective;
-        if (Prologue::WorldObjective(x, y, person, objective))
-        {
-            OpenWorld();
-            Tutorial::Say(objective);
-            return;
-        }
-    }
     if (key == GLFW_KEY_F5)
     {
         Performance::Profiler::Get().Toggle();
         return;
     }
-    if (key != GLFW_KEY_F1 && key != GLFW_KEY_F2 && key != GLFW_KEY_F3 && key != GLFW_KEY_F4)
+    if (activeScene == GameScene::Prologue)
     {
-        if (activeScene == GameScene::Prologue)
-        {
-            Prologue::CameraKey(key, true);
-        }
-        return;
+        Prologue::CameraKey(key, true);
     }
-    LevelOne::Pause();
-    std::fill(Tutorial::keys, Tutorial::keys + 256, false);
-    Tutorial::paused = true;
-    Prologue::Pause();
-    QuestTwo::Pause();
-    SubwayQuest::Pause();
-    if (key == GLFW_KEY_F4)
-    {
-        OpenQuestTwo();
-    }
-    else if (key == GLFW_KEY_F2)
-    {
-        CaptureGrowth();
-        LevelOne::SyncGrowth(Tutorial::worldGrowth);
-        Tutorial::huntingShortcut = true;
-        ApplyRestock(GameScene::Hunting);
-        LevelOne::Resume(true);
-        activeScene = GameScene::Hunting;
-    }
-    else
-    {
-        CaptureGrowth();
-        Prologue::SyncGrowth(Tutorial::worldGrowth);
-        ApplyRestock(GameScene::Prologue);
-        Prologue::ResumeFromWorld();
-        activeScene = GameScene::Prologue;
-    }
-    glfwSetWindowTitle(window, activeScene == GameScene::Prologue
-                                  ? "마법소녀 - 프롤로그: 평범한 아침"
-                              : activeScene == GameScene::Hunting
-                                          ? "마법소녀 - 별빛 숲 사냥터"
-                                  : "마법소녀 - 메인 퀘스트 2: 학교에 숨어든 것");
 }
 
 void KeyChanged(GLFWwindow*, int key, int, int action, int)
@@ -965,11 +911,31 @@ int main()
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
     glfwWindowHint(GLFW_DEPTH_BITS, 0);
     glfwWindowHint(GLFW_STENCIL_BITS, 0);
-    window = glfwCreateWindow(1280, 800, "마법소녀 - 프롤로그: 평범한 아침", nullptr, nullptr);
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+    int workX = 0;
+    int workY = 0;
+    int workWidth = 1280;
+    int workHeight = 800;
+    if (monitor)
+    {
+        glfwGetMonitorWorkarea(monitor, &workX, &workY, &workWidth, &workHeight);
+    }
+    const float windowScale = (std::max)(.1f, (std::min)(
+        {1.25f, (workWidth - 64) / 1280.f, (workHeight - 96) / 800.f}));
+    const int windowWidth = int(1280 * windowScale);
+    const int windowHeight = int(800 * windowScale);
+    window = glfwCreateWindow(windowWidth, windowHeight, "마법소녀 - 프롤로그: 평범한 아침",
+                              nullptr, nullptr);
     if (!window)
     {
         glfwTerminate();
         return 1;
+    }
+    glfwSetWindowAspectRatio(window, 8, 5);
+    if (monitor)
+    {
+        glfwSetWindowPos(window, workX + (workWidth - windowWidth) / 2,
+                         workY + (workHeight - windowHeight) / 2);
     }
     glfwMakeContextCurrent(window);
 

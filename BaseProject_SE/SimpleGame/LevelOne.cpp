@@ -116,6 +116,7 @@ struct FloatingText
     std::string label;
     float lifetime;
     Color color;
+    bool damage = false;
 };
 
 Renderer* graphics = nullptr;
@@ -248,11 +249,11 @@ void Notify(const std::string& text)
     noticeTimer = 5;
 }
 
-void FloatText(Position p, const std::string& text, Color color)
+void FloatText(Position p, const std::string& text, Color color, bool damage = false)
 {
     if (floating.size() < 40)
     {
-        floating.push_back({p, text, 1.2f, color});
+        floating.push_back({p, text, damage ? .85f : 1.2f, color, damage});
     }
 }
 
@@ -459,7 +460,7 @@ void CastSpecial(bool starfall)
             continue;
         }
         enemy.health -= damage;
-        FloatText(enemy.position, "-" + std::to_string(damage), gold);
+        FloatText(enemy.position, std::to_string(damage), gold, true);
         if (enemy.health <= 0)
         {
             Kill(enemy);
@@ -493,7 +494,7 @@ void UpdateProjectiles(float dt)
                 if (enemy.health > 0 && Distance(shot.position, enemy.position) < BasicAttackHitRadius)
                 {
                     enemy.health -= shot.damage;
-                    FloatText(enemy.position, "-" + std::to_string(shot.damage), gold);
+                    FloatText(enemy.position, std::to_string(shot.damage), gold, true);
                     shot.lifetime = 0;
                     if (enemy.health <= 0)
                     {
@@ -1388,8 +1389,29 @@ void DrawHud()
     }
     for (const auto& text : floating)
     {
-        Position s = Project(text.position, 65 + (1.2f - text.lifetime) * 25);
-        Text(s.x - 20, s.y, text.label, text.color, 18);
+        if (text.damage)
+        {
+            const float age = .85f - text.lifetime;
+            const float early = (std::min)(1.f, age / .18f);
+            const float rise = age < .18f
+                                   ? 35.f * early + 8.f * std::sin(early * 3.14159265f)
+                                   : 35.f + 24.f * (age - .18f) / .67f;
+            const float fade = (std::min)(1.f, text.lifetime / .25f);
+            const float size = 26.f + 8.f * (1.f - early);
+            Position s = Project(text.position, 72.f + rise);
+            const float halfWidth = graphics->MeasureText(
+                                        text.label, size * screenHeight / 800.f) *
+                                    640.f / screenWidth;
+            Color shadow{.12f, .06f, .18f, fade};
+            Color goldText{text.color.r, text.color.g, text.color.b, fade};
+            Text(s.x - halfWidth + 2, s.y + 2, text.label, shadow, size);
+            Text(s.x - halfWidth, s.y, text.label, goldText, size);
+        }
+        else
+        {
+            Position s = Project(text.position, 65 + (1.2f - text.lifetime) * 25);
+            Text(s.x - 20, s.y, text.label, text.color, 18);
+        }
     }
     for (const auto& drop : drops)
     {
@@ -1415,7 +1437,7 @@ void DrawHud()
     {
         Box(270, 275, 740, 195, panel);
         Text(307, 320, "쓰러졌습니다", gold, 26);
-        Text(307, 370, "[N] 다시 도전", white, 21);
+        Text(307, 370, "[E] 다시 도전", white, 21);
         Text(307, 416, "[M] 마을로 돌아가기 · 물약 정비", white, 21);
     }
     else if (paused)
@@ -1568,7 +1590,7 @@ void Key(unsigned char key, bool down)
     }
     if (paused)
     {
-        if (key == 'n')
+        if (key == CombatKeys::Retry)
         {
             NewMap(activeRoom);
             paused = false;

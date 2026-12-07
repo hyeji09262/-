@@ -465,7 +465,7 @@ void DrawHud()
     {
         Panel(355, 316, 570, 170, Ink);
         Text(385, 363, combat.Dead() ? "쓰러졌습니다" : "별빛역 · 일시정지", 26, Pink);
-        Text(385, 411, combat.Dead() ? "[N] 다시 도전" : "[ESC] 계속", 18, Gold);
+        Text(385, 411, combat.Dead() ? "[E] 다시 도전" : "[ESC] 계속", 18, Gold);
         if (combat.Dead())
         {
             Text(385, 449, "[M] 마을로 돌아가기 · 물약 정비", 18, Gold);
@@ -702,6 +702,7 @@ void Draw()
                     Model(p, hero, look);
                 });
     CombatEffects::Spells(scene, *graphics, combat, Scale(), Project);
+    CombatEffects::DamagePopups(scene, *graphics, combat.damageNumbers, Scale(), Project);
     CombatEffects::Recovery(scene, *graphics, heroActor, combat.actions, 0.f, Scale(), Project);
     const Point lumi = CompanionFollow::RightOf(player, look);
     auto& companion = scene.Place("lumi", {lumi.x, lumi.y, 27 + 4 * std::sin(clockTime * 3)},
@@ -757,6 +758,16 @@ void Draw()
         DrawTarget("target/reina", Reina, 105, "목표 · 레이나", "레이나와 대화 [E]");
     else if (step == Step::Return || Distance(player, Exit) < InteractRange)
         DrawTarget("target/exit", Exit, 48, "별빛역 출구", "마을로 돌아가기 [E]");
+
+    if (step == Step::TakeFragment)
+    {
+        scene.Place("subway/black_fragment", {Train.x, Train.y, 27, 1.2f},
+                    RenderLayer::World,
+                    [](const Actor&, const Transform& p)
+                    {
+                        Model(p, ModelId::BlackFragment, {1, 0});
+                    });
+    }
 
     if (step == Step::FightConductor && (lightningWarning > 0 || lightningFlash > 0))
     {

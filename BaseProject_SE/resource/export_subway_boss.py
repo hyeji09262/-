@@ -38,6 +38,19 @@ for clip, frame in (("Idle", 1), ("Attack", 13), ("Electric_Attack", 18)):
             color = tuple(material.diffuse_color) if material else (.8, .8, .8, 1)
             points = [evaluated.matrix_world @ mesh.vertices[i].co - rig.matrix_world.translation
                       for i in face.vertices]
+            if clip != "Idle":
+                part = obj.name.split("__")[-1]
+                if part.startswith("SleeveUpper"):
+                    forward, inward = .15, .04
+                elif part.startswith("SleeveLower"):
+                    forward, inward = .45, .16
+                elif part.startswith(("Cuff", "Glove", "Baton")):
+                    forward, inward = .75, .22
+                else:
+                    forward, inward = 0, 0
+                if forward:
+                    points = [Vector((point.x * (1 - inward), point.y - forward, point.z))
+                              for point in points]
             triangles.append((points, color))
         evaluated.to_mesh_clear()
 

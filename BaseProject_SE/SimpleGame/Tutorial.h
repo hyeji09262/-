@@ -374,7 +374,7 @@ inline void Reset()
     monsters.clear();
     particles.clear();
     spells.clear();
-    Say("별빛 마을에 도착했습니다. 선생님과 대화하면 마법소녀 연습을 시작합니다. F6은 스토리 마을 탐험입니다.");
+    Say("별빛 마을에 도착했습니다. 선생님과 대화하면 마법소녀 연습을 시작합니다.");
     for (int town = 0; town < CoastalWorld::TownCount; ++town)
     {
         const float y = CoastalWorld::TownCenterY(town) + 6;
@@ -523,8 +523,8 @@ inline void RecoverWorld(bool returnToTown)
 {
     const auto& shop = CoastalWorld::Buildings()[2];
     player = returnToTown ? Vec{CoastalWorld::DoorX(shop), CoastalWorld::DoorY(shop)} : Vec{31, 26};
-    hp = 5;
-    mana = 30;
+    hp = exploration ? worldGrowth.stats.maxHealth : 5;
+    mana = exploration ? float(worldGrowth.stats.maxMana) : 30.f;
     bossHP = 10;
     pulse = healTimer = hurtCD = 0;
     actions = PlayerActions{};
@@ -604,7 +604,7 @@ inline void Key(unsigned char key, bool down)
     }
     if (paused)
         return;
-    if (!exploration && key == 'n' && stage == 5)
+    if (!exploration && key == CombatKeys::Retry && stage == 5)
     {
         Reset();
         return;
@@ -617,16 +617,21 @@ inline void Key(unsigned char key, bool down)
         }
         if (key == CombatKeys::ManaPotion && hp > 0)
         {
-            if (actions.UseManaPotion(mana, 30.f, manaPotions))
+            if (actions.UseManaPotion(mana,
+                                      exploration ? float(worldGrowth.stats.maxMana) : 30.f,
+                                      manaPotions))
             {
                 Say("마나 물약으로 마나를 회복했습니다.");
                 StoreVillagePotions();
             }
         }
-        if (key == CombatKeys::HealthPotion && potions > 0 && hp > 0 && hp < 5)
+        const int maximumHealth = exploration ? worldGrowth.stats.maxHealth : 5;
+        if (key == CombatKeys::HealthPotion && potions > 0 && hp > 0 &&
+            hp < maximumHealth)
         {
             --potions;
-            hp = (std::min)(5, hp + 2);
+            const int recovery = exploration ? int(maximumHealth * .45f) : 2;
+            hp = (std::min)(maximumHealth, hp + recovery);
             actions.MarkRecovery(false);
             Say("물약으로 체력을 회복했습니다.");
             StoreVillagePotions();
@@ -653,7 +658,7 @@ inline void Damage()
 {
     if (hp <= 0 || hurtCD > 0)
         return;
-    --hp;
+    hp = (std::max)(0, hp - (exploration ? 12 : 1));
     hurtCD = 1.2f;
     Burst(player, 14, {1, .3f, .35f, 1});
     if (hp <= 0)
@@ -685,7 +690,7 @@ inline void Update(float dt)
     }
     SyncWildlife();
     elapsed += dt;
-    actions.Update(dt, mana, 30.f);
+    actions.Update(dt, mana, exploration ? float(worldGrowth.stats.maxMana) : 30.f);
     clockTime += dt;
     attackCD -= dt;
     hurtCD -= dt;
@@ -717,12 +722,13 @@ inline void Update(float dt)
     moving = Dist(old, player) > .001f;
     if (moving)
         walkCycle += dt * CharacterVisual::WalkFramesPerSecond * 1.570796f;
-    if (Safe(player) && hp < 5)
+    const int maximumHealth = exploration ? worldGrowth.stats.maxHealth : 5;
+    if (Safe(player) && hp < maximumHealth)
     {
         healTimer += dt;
         if (healTimer > 2)
         {
-            ++hp;
+            hp = (std::min)(maximumHealth, hp + (exploration ? 12 : 1));
             healTimer = 0;
             Burst(player, 8, teal);
         }
@@ -862,7 +868,7 @@ inline void Update(float dt)
             monsters[target].respawn = CoastalWorld::RespawnSeconds;
             manaPotions = (std::min)(99, manaPotions + 1);
             StoreVillagePotions();
-            hp = (std::min)(5, hp + 1);
+            hp = (std::min)(maximumHealth, hp + (exploration ? 12 : 1));
             Burst(monsters[target].p, 24, gold);
         }
     }
@@ -970,23 +976,33 @@ inline void DrawHud()
          exploration && QuestTwo::NeedsPotionShop()
              ? "별빛 편의점에서 체력·마나 물약 구매 가능"
          : exploration ? "레벨 " + std::to_string(worldGrowth.stats.level) + " · 골드 " +
-                             std::to_string(worldGrowth.coins) +
-                             " · F2 사냥터 · F3 이야기 · F4 학교 · F7 미아"
+             std::to_string(worldGrowth.coins)
                        : status,
          {.8f, .83f, .85f, 1}, 16);
     Box(22, 212, 152, 354, {ink.r, ink.g, ink.b, .96f});
-    const float healthRatio = (std::max)(0.f, (std::min)(1.f, hp / 5.f));
-    const float manaRatio = (std::max)(0.f, (std::min)(1.f, mana / 30.f));
-    Text(41, 231, "체력", gold, 18);
-    Text(105, 231, "마나", gold, 18);
-    Box(48, 243, 22, 280, {.22f, .23f, .30f, 1});
-    Box(48, 243 + 280 * (1 - healthRatio), 22, 280 * healthRatio, {.95f, .40f, .58f, 1});
-    Box(112, 243, 22, 280, {.22f, .23f, .30f, 1});
-    Box(112, 243 + 280 * (1 - manaRatio), 22, 280 * manaRatio, {.52f, .65f, .98f, 1});
-    Text(34, 542, std::to_string(hp) + "/5", gold, 14);
-    Text(98, 542, std::to_string(int(mana)) + "/30", gold, 14);
-    Text(34, 560, "[U] " + std::to_string(potions) + "개", gold, 15);
-    Text(98, 560, "[I] " + std::to_string(manaPotions) + "개", gold, 15);
+    const int maximumHealth = exploration ? worldGrowth.stats.maxHealth : 5;
+    const int maximumMana = exploration ? worldGrowth.stats.maxMana : 30;
+    const float healthRatio = (std::max)(0.f, (std::min)(1.f, float(hp) / maximumHealth));
+    const float manaRatio = (std::max)(0.f, (std::min)(1.f, mana / maximumMana));
+    const auto centeredBarText = [](float centerX, float y, const std::string& label,
+                                    float size)
+    {
+        const float textWidth = renderer->MeasureText(label, size * height / 800.f) *
+                                1280.f / width;
+        Text(centerX - textWidth * .5f, y, label, gold, size);
+    };
+    centeredBarText(66, 231, "체력", 18);
+    centeredBarText(130, 231, "마나", 18);
+    Box(55, 243, 22, 280, {.22f, .23f, .30f, 1});
+    Box(55, 243 + 280 * (1 - healthRatio), 22, 280 * healthRatio, {.95f, .40f, .58f, 1});
+    Box(119, 243, 22, 280, {.22f, .23f, .30f, 1});
+    Box(119, 243 + 280 * (1 - manaRatio), 22, 280 * manaRatio, {.52f, .65f, .98f, 1});
+    centeredBarText(66, 542, std::to_string(hp) + "/" +
+                                    std::to_string(maximumHealth), 14);
+    centeredBarText(130, 542, std::to_string(int(mana)) + "/" +
+                                     std::to_string(maximumMana), 14);
+    centeredBarText(66, 560, "[U] " + std::to_string(potions) + "개", 15);
+    centeredBarText(130, 560, "[I] " + std::to_string(manaPotions) + "개", 15);
     Text(970, 38, exploration ? "싱글플레이 · 마을 탐험" : "싱글플레이 · 튜토리얼", gold, 16);
     Text(970, 62,
          interior >= 0   ? "건물 내부 · 안전 지역"
@@ -1004,7 +1020,7 @@ inline void DrawHud()
     }
     Box(20, 748, 1240, 34, {ink.r, ink.g, ink.b, .94f});
     Text(36, 772,
-         "WASD 이동 · Shift 달리기 · Space 점프 · J 공격 · I 마나 · U 체력 · E 출입/대화 · F6 마을",
+         "WASD 이동 · Shift 달리기 · Space 점프 · J 공격 · I 마나 · U 체력 · E 출입/대화",
          gold, 17);
     int nearestNpcIndex = NearestNPC();
     if (interior < 0)
@@ -1044,7 +1060,7 @@ inline void DrawHud()
         if (hp <= 0)
         {
             Text(295, 303, "쓰러졌습니다", gold, 27);
-            Text(295, 365, "[N] 다시 도전");
+            Text(295, 365, "[E] 다시 도전");
             Text(295, 410, "[M] 마을로 돌아가기 · 물약 정비");
         }
         else if (paused)
@@ -1069,7 +1085,7 @@ inline void DrawHud()
                       int(finishTime) % 60);
             Text(295, 389, result);
             Text(295, 435, "모라: 빛도, 세금도 돌아왔군요. 고마워요!");
-            Text(295, 490, "[N] 다시 시작    창을 닫으면 종료합니다.", gold, 17);
+            Text(295, 490, "[E] 다시 시작    창을 닫으면 종료합니다.", gold, 17);
         }
     }
 }
