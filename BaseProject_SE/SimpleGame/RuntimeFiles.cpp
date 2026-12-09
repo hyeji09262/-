@@ -57,6 +57,42 @@ std::wstring Path(const wchar_t* filename)
     return directory.empty() ? std::wstring() : directory + L"\\" + filename;
 }
 
+std::wstring MonitorPath(const wchar_t* filename)
+{
+    wchar_t executable[32768] = {};
+    const DWORD length = GetModuleFileNameW(nullptr, executable, 32768);
+    if (length == 0 || length >= 32768)
+    {
+        return {};
+    }
+
+    std::wstring directory(executable);
+    directory.resize(directory.find_last_of(L"\\/"));
+    for (int depth = 0; depth < 6; ++depth)
+    {
+        const std::wstring monitor = directory + L"\\tools\\monitor";
+        const DWORD attributes = GetFileAttributesW((monitor + L"\\server.py").c_str());
+        if (attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY))
+        {
+            const std::wstring runtime = monitor + L"\\runtime";
+            if (!CreateDirectoryW(runtime.c_str(), nullptr) &&
+                GetLastError() != ERROR_ALREADY_EXISTS)
+            {
+                return {};
+            }
+            return runtime + L"\\" + filename;
+        }
+
+        const auto separator = directory.find_last_of(L"\\/");
+        if (separator == std::wstring::npos)
+        {
+            break;
+        }
+        directory.resize(separator);
+    }
+    return {};
+}
+
 bool Commit(const std::wstring& temporary, const std::wstring& destination)
 {
     Performance::Scope scope("cpu.storage.atomic_commit_ms");

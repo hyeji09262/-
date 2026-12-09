@@ -45,6 +45,7 @@ enum class MiaQuest
 static MiaQuest miaQuest = MiaQuest::MeetMia;
 static bool chapterFiveComplete = false;
 static bool chapterFiveReported = false;
+static bool newTownTicket = false;
 static bool miaQuestShortcut = false;
 constexpr int StoryMall = 4;
 constexpr int StoryPark = 6;
@@ -56,6 +57,8 @@ constexpr float WorldStoryInteractionRange = 1.8f;
 constexpr int ParkSceneRequest = 4;
 constexpr int HuntingSceneRequest = 5;
 constexpr int SubwaySceneRequest = 6;
+constexpr int NewTownSceneRequest = 7;
+constexpr int NewTownFare = 100;
 
 inline void StoreVillagePotions()
 {
@@ -118,7 +121,9 @@ inline const char* MiaQuestObjective()
         return "별빛 쇼핑몰의 미아에게 공원에서 찾은 조각을 보여 주세요.";
     case MiaQuest::Complete:
         return chapterFiveComplete ? (chapterFiveReported
-                                          ? "5장 완료 · 레이나와 다음 정거장의 단서를 얻었습니다."
+                                          ? newTownTicket
+                                                ? "별빛역 승차권 발매기에서 구름 마을로 이동하세요."
+                                                : "별빛역 승차권 발매기에서 새 마을행 티켓을 구매하세요."
                                           : "별빛 쇼핑몰의 미아에게 큰 검은 조각을 보여 주세요.")
                                    : "별빛역 입구에서 [E]로 들어가 마지막 열차를 조사하세요.";
     }
@@ -335,7 +340,8 @@ inline bool BuildingInteraction()
                     Say("중앙공원 · 주민들의 쉼터입니다. 앞으로 이곳에서 마을 이야기가 이어집니다.");
                     return true;
                 }
-                if (int(i) == 5 && MiaQuestUnlocked() && miaQuest == MiaQuest::Complete)
+                if (int(i) == 5 && MiaQuestUnlocked() && miaQuest == MiaQuest::Complete &&
+                    !chapterFiveComplete)
                 {
                     sceneRequest = SubwaySceneRequest;
                     return true;
@@ -365,6 +371,24 @@ inline bool BuildingInteraction()
         return false;
     }
     const auto& building = CoastalWorld::Buildings()[interior];
+    if (building.interior == 6 && interior == 5 && chapterFiveComplete &&
+        Dist(player, {5, 3}) < BuildingEntryRange)
+    {
+        if (!newTownTicket)
+        {
+            if (worldGrowth.coins < NewTownFare)
+            {
+                Say("새 마을행 티켓은 100골드입니다. 골드가 부족합니다.");
+                return true;
+            }
+            worldGrowth.coins -= NewTownFare;
+            newTownTicket = true;
+            Say("새 마을행 티켓 구매 완료 · 발매기에서 [E]를 눌러 탑승하세요.");
+            return true;
+        }
+        sceneRequest = NewTownSceneRequest;
+        return true;
+    }
     if (interior == StoryMall && MiaQuestUnlocked() &&
         (Dist(player, MiaCounter) < MiaInteractionRange || Dist(player, MiaPosition) < 1.8f))
     {

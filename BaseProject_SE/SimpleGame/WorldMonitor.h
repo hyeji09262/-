@@ -154,7 +154,7 @@ inline void Publish(const std::string& active, const std::vector<Scene>& scenes,
     }
     json << "]}";
     const std::string payload = json.str();
-    const auto path = RuntimeFiles::Path(L"world_monitor.json");
+    const auto path = RuntimeFiles::MonitorPath(L"world_monitor.json");
     bool success = false;
     if (!path.empty())
     {

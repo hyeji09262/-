@@ -517,7 +517,10 @@ inline void DrawInterior()
         }
         else if (building.interior == 6)
         {
-            InteriorLabel("inside/station-sign", {5, 3}, "승차권 발매기");
+            InteriorLabel("inside/station-sign", {5, 3},
+                          chapterFiveComplete ? newTownTicket ? "새 마을행 탑승 [E]"
+                                                           : "새 마을행 티켓 100골드 [E]"
+                                              : "승차권 발매기");
         }
         else if (building.interior == 7)
         {
@@ -834,6 +837,13 @@ inline void DrawWorld()
         const auto& shop = CoastalWorld::Buildings()[2];
         const Vec target{CoastalWorld::DoorX(shop), CoastalWorld::DoorY(shop)};
         BuildingObjectiveLabel("world/potion-shop-goal", shop, target, "편의점 [E]");
+    }
+    if (exploration && chapterFiveReported)
+    {
+        const auto& station = CoastalWorld::Buildings()[5];
+        const Vec entrance{CoastalWorld::DoorX(station), CoastalWorld::DoorY(station)};
+        EntranceMarker("world/new-town-station", entrance, BuildingEntryRange,
+                       "구름 마을행 승차권 · 별빛역", "별빛역 입장 [E]");
     }
     if (destination != StoryPark && MiaQuestUnlocked() && miaQuest >= MiaQuest::ParkIncident)
     {

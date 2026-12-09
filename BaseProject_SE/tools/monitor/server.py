@@ -1,18 +1,17 @@
 """Loopback JSON monitor with explicit local game progression controls."""
 import argparse
 import json
-import os
 import time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
-SNAPSHOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Emberwick" / "world_monitor.json"
+SNAPSHOT = ROOT / "runtime" / "world_monitor.json"
 COMMAND = SNAPSHOT.with_name("world_monitor_command.txt")
 MAX_BYTES = 2 * 1024 * 1024
 QUESTS = {"prologue", "main1", "main2", "mia", "park", "after_park",
-          "subway", "after_subway"}
+          "subway", "after_subway", "new_town"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -93,10 +92,14 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=18765)
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    except OSError as error:
+        raise SystemExit(f"포트 {args.port}를 사용할 수 없습니다. 이미 실행 중인 모니터를 닫으세요. ({error})") from error
+    with server:
         url = f"http://127.0.0.1:{args.port}"
         print(f"World monitor: {url}\nSnapshot: {SNAPSHOT}\nStop: Ctrl+C", flush=True)
         if not args.no_browser:

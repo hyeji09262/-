@@ -34,9 +34,9 @@ try {
         throw 'Python 3 not found. Install Python or use -PythonPath with its full path.'
     }
 
-    Write-Host 'Monitor: http://127.0.0.1:8765'
+    Write-Host 'Monitor: http://127.0.0.1:18765'
     Write-Host 'Keep this window open while using the monitor.'
-    & $selectedPython (Join-Path $PSScriptRoot 'server.py')
+    & $selectedPython (Join-Path $PSScriptRoot 'server.py') --port 18765
     if ($LASTEXITCODE -ne 0) {
         throw "Monitor server stopped with exit code $LASTEXITCODE. See the error above."
     }

@@ -1,5 +1,6 @@
 # Visual Studio workspace and per-user settings
 .vs/
+tools/monitor/runtime/
 *.vcxproj.user
 
 # Visual C++ build artifacts
