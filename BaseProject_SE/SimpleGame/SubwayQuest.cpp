@@ -356,7 +356,7 @@ void Interact()
     {
         return;
     }
-    if (Distance(player, Exit) < InteractRange)
+    if (step == Step::Return && Distance(player, Exit) < InteractRange)
     {
         exitRequested = true;
         return;
@@ -494,7 +494,10 @@ void Open(Renderer& renderer, const Hunting::PrimitiveModels& assets, const Rpg:
         combat.variedSkills = true;
         combat.advanceQuestOnDefeat = false;
         BuildScene();
-        Say("루미: 별빛역의 전기가 이상해. 역무원에게 무슨 일이 있었는지 물어보자.");
+    }
+    if (step == Step::MeetStaff)
+    {
+        Say("루미: 별빛역의 전기가 이상해. 가까운 역무원에게 [E]로 물어보자.");
     }
     paused = false;
     exitRequested = false;
@@ -756,7 +759,7 @@ void Draw()
                    step == Step::TakeFragment ? "조각 회수 [E]" : "열차 조사 [E]");
     else if (step == Step::MeetReina)
         DrawTarget("target/reina", Reina, 105, "목표 · 레이나", "레이나와 대화 [E]");
-    else if (step == Step::Return || Distance(player, Exit) < InteractRange)
+    else if (step == Step::Return)
         DrawTarget("target/exit", Exit, 48, "별빛역 출구", "마을로 돌아가기 [E]");
 
     if (step == Step::TakeFragment)
@@ -947,7 +950,7 @@ void SetMonitorQuest(bool completed, const Rpg::Progress& progress)
     combat.advanceQuestOnDefeat = false;
     combat.health = float(progress.stats.maxHealth);
     combat.mana = float(progress.stats.maxMana);
-    player = camera = Exit;
+    player = camera = completed ? Exit : Point{11.5f, 25.5f};
     inspected.fill(completed);
     clueCount = completed ? 3 : 0;
     lightningClock = lightningWarning = lightningFlash = 0.f;

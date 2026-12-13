@@ -11,7 +11,7 @@ SNAPSHOT = ROOT / "runtime" / "world_monitor.json"
 COMMAND = SNAPSHOT.with_name("world_monitor_command.txt")
 MAX_BYTES = 2 * 1024 * 1024
 QUESTS = {"prologue", "main1", "main2", "mia", "park", "after_park",
-          "subway", "after_subway", "new_town"}
+          "subway", "after_subway", "new_town", "cloud_quest2", "after_cloud"}
 
 
 class Handler(BaseHTTPRequestHandler):

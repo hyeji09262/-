@@ -29,6 +29,8 @@ class Progress
     int potions = 5;
     int manaPotions = 5;
     int crystals = 0;
+    int skillPoints = 0;
+    int learnedMagic = 0;
     Stats stats;
 
     void EnsureStorySupplies()
@@ -54,10 +56,14 @@ class Progress
     std::int64_t LevelStart() const;
     int ExperienceInLevel() const;
     bool Award(int amount);
+    bool SpendSkillPoint(int branch);
     void SyncGrowth(const Progress& source)
     {
         totalExperience = source.totalExperience;
         coins = source.coins;
+        crystals = source.crystals;
+        skillPoints = source.skillPoints;
+        learnedMagic = source.learnedMagic;
         Recalculate();
     }
     void Recalculate();

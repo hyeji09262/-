@@ -44,6 +44,14 @@ void Progress::Recalculate()
     stats.maxMana = 30 + growth * 3;
     stats.attack = 10 + growth * 3;
     stats.defense = 1 + growth;
+    if (learnedMagic & 1)
+    {
+        stats.attack += 3;
+    }
+    if (learnedMagic & 2)
+    {
+        stats.maxMana += 5;
+    }
 }
 
 bool Progress::Award(int amount)
@@ -52,6 +60,18 @@ bool Progress::Award(int amount)
     totalExperience += (std::max)(0, amount);
     Recalculate();
     return stats.level > previous;
+}
+
+bool Progress::SpendSkillPoint(int branch)
+{
+    if (skillPoints <= 0 || (branch != 1 && branch != 2) || (learnedMagic & branch))
+    {
+        return false;
+    }
+    --skillPoints;
+    learnedMagic |= branch;
+    Recalculate();
+    return true;
 }
 
 bool Progress::Load()
@@ -68,7 +88,8 @@ bool Progress::Load()
     Progress candidate;
     if (!(file >> magic >> candidate.totalExperience >> candidate.coins >> candidate.potions >>
           candidate.crystals) ||
-        (magic != "EMBERWICK_PROGRESS_1" && magic != "EMBERWICK_PROGRESS_2") ||
+        (magic != "EMBERWICK_PROGRESS_1" && magic != "EMBERWICK_PROGRESS_2" &&
+         magic != "EMBERWICK_PROGRESS_3") ||
         candidate.totalExperience < 0 || candidate.totalExperience > ExperienceLimit ||
         candidate.coins < 0 || candidate.coins > 1000000 || candidate.potions < 0 ||
         candidate.potions > 99 || candidate.crystals < 0 || candidate.crystals > 1000000)
@@ -76,9 +97,16 @@ bool Progress::Load()
         return false;
     }
 
-    if (magic == "EMBERWICK_PROGRESS_2" &&
+    if ((magic == "EMBERWICK_PROGRESS_2" || magic == "EMBERWICK_PROGRESS_3") &&
         (!(file >> candidate.manaPotions) || candidate.manaPotions < 0 ||
          candidate.manaPotions > 99))
+    {
+        return false;
+    }
+    if (magic == "EMBERWICK_PROGRESS_3" &&
+        (!(file >> candidate.skillPoints >> candidate.learnedMagic) ||
+         candidate.skillPoints < 0 || candidate.skillPoints > 1000 ||
+         candidate.learnedMagic < 0 || candidate.learnedMagic > 3))
     {
         return false;
     }
@@ -100,9 +128,9 @@ bool Progress::Save() const
     const std::wstring temporary = path + L".tmp";
     {
         std::ofstream file(temporary.c_str(), std::ios::trunc);
-        file << "EMBERWICK_PROGRESS_2\n"
+        file << "EMBERWICK_PROGRESS_3\n"
              << totalExperience << ' ' << coins << ' ' << potions << ' ' << crystals << ' '
-             << manaPotions << '\n';
+             << manaPotions << ' ' << skillPoints << ' ' << learnedMagic << '\n';
         file.flush();
         if (!file)
         {
