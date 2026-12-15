@@ -1,5 +1,5 @@
 #include "stdafx.h"
-#include "MagicalTheme.h"
+#include "BossHealthHud.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -127,14 +127,6 @@ void Triangle(Point a, Point b, Point c, Color color)
 
 void Panel(float x, float y, float w, float h, Color color = panel)
 {
-    if (color.r < .25f && color.g < .25f && color.b < .30f && color.a > .9f &&
-        w > 100 && h > 30 && h < 800)
-    {
-        const Point origin = Screen(x, y);
-        MagicalTheme::Panel(*graphics, origin.x, origin.y, w * Scale(), h * Scale(), Scale());
-        return;
-    }
-
     Point a = Screen(x, y), b = Screen(x + w, y), c = Screen(x + w, y + h), d = Screen(x, y + h);
     Triangle(a, b, c, color);
     Triangle(a, c, d, color);
@@ -142,7 +134,6 @@ void Panel(float x, float y, float w, float h, Color color = panel)
 
 void Text(float x, float y, const std::string& text, float size = 18, Color color = paper)
 {
-    color = {MagicalTheme::TextR, MagicalTheme::TextG, MagicalTheme::TextB, color.a};
     Point p = Screen(x, y);
     graphics->Text(p.x, p.y, text, size * Scale(), color.r, color.g, color.b);
 }
@@ -534,20 +525,19 @@ void Interact()
 void DrawHud()
 {
     Performance::Scope scope("cpu.quest_two.hud_ms");
-    Panel(22, 20, 1000, 150);
-    Text(42, 52, "2장 · 학교에 숨어든 것", 25, pink);
-    Text(730, 52, "레벨 " + std::to_string(story.progress.stats.level) + " · 골드 " +
-                      std::to_string(story.progress.coins), 18);
+    Panel(20, 20, 730, 118, {.055f, .058f, .10f, .94f});
+    Panel(20, 20, 4, 118, {1.f, .76f, .39f});
+    Text(38, 49, "2장 · 학교에 숨어든 것", 23, {1.f, .76f, .39f});
     if (!available)
     {
-        Text(42, 90, "1장을 완료한 뒤 학교에서 이야기를 이어가세요.", 20, gold);
+        Text(38, 81, "1장을 완료한 뒤 학교에서 이야기를 이어가세요.", 18, gold);
         return;
     }
-    Text(42, 88,
+    Text(38, 81,
          awaitingHall              ? "조사 완료 · 출입문 [E]로 중앙 복도에 돌아가세요."
          : transformation.Active() ? "별빛 변신 중 · 연출 후 J로 전투가 시작됩니다."
                                    : story.Current().text,
-         19, gold);
+         18, gold);
     std::string detail = "조사 " + std::to_string(story.ClueCount()) + "/3 · 검은 조각 " +
                          std::to_string(story.fragments);
     if (story.Fighting())
@@ -559,22 +549,24 @@ void DrawHud()
         }
         detail += " · 남은 적 " + std::to_string(alive);
     }
-    Text(42, 120, detail + " · " + SchoolLayout::Get(SceneRoom()).name, 17);
-    Text(42, 150,
-         story.step == Step::Complete && story.treasureTaken
-             ? "[E]로 마을 귀환 · 편의점 직원에게 물약 구매 가능"
-         : story.step == Step::Complete && story.sealOpened
-             ? "봉인 해제 완료 · 보급품에 가까이 가서 [E]"
-         : story.step == Step::Complete ? "출구로 돌아가세요"
-                                        : "[E] 조사/대화",
-         16, blue);
+    Text(38, 114,
+         "레벨 " + std::to_string(story.progress.stats.level) + " · 경험치 " +
+             std::to_string(story.progress.ExperienceInLevel()) + " · 골드 " +
+             std::to_string(story.progress.coins) + " · " + detail + " · " +
+             SchoolLayout::Get(SceneRoom()).name,
+         16, {.90f, .92f, .96f});
     CombatVitals::Draw(*graphics, width, height, combat.health, combat.mana, story.progress);
-    Panel(22, 710, 1236, 76);
-    Text(42, 740,
-         "WASD 이동 · Shift 달리기 · J 공격 · K 별빛 폭발 (10) · L 별빛 낙하 (8) · U/I 물약 · E 조사", 17);
-    Text(42, 770,
-         "ESC 메뉴 · 노란 목표에서 [E] 조사/이동", 16,
-         pink);
+    if (story.step == Step::Elite && !combat.enemies.empty())
+    {
+        const auto& boss = combat.enemies.front();
+        BossHealthHud::Draw(*graphics, width, height, "체육관 · 강화 그림자",
+                            boss.health, boss.enhancedBossMaxHealth);
+    }
+    Panel(20, 748, 1240, 34, {.055f, .058f, .10f, .94f});
+    Text(36, 772,
+         "WASD 이동 · Shift 달리기 · Space 점프 · J 공격 · K/L 스킬 · "
+         "U/I 물약 · E 상호작용 · F 루미",
+         17, {1.f, .76f, .39f});
     if (!paused && !combat.Dead() && dialogue.empty() && (!story.Fighting() || awaitingHall) &&
         !transformation.Active() && story.step != Step::Reaction && available)
     {

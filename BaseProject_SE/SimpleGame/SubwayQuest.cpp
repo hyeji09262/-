@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "BossHealthHud.h"
 #include "SubwayQuest.h"
 
 #include "MagicalTheme.h"
@@ -472,10 +473,9 @@ void DrawHud()
     if (step == Step::FightConductor)
     {
         const auto& boss = combat.enemies.front();
-        Panel(370, 151, 540, 40, Ink);
-        Text(390, 175, boss.Enraged() ? "검은 차장 · 과부하" : "검은 차장", 16, Pink);
-        const float ratio = (std::max)(0.f, boss.health / boss.enhancedBossMaxHealth);
-        Panel(535, 166, 350 * ratio, 9, Pink);
+        BossHealthHud::Draw(*graphics, screenWidth, screenHeight,
+                            boss.Enraged() ? "검은 차장 · 과부하" : "검은 차장",
+                            boss.health, boss.enhancedBossMaxHealth);
     }
     if (messageTime > 0)
     {

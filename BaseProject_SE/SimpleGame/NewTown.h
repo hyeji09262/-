@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 #include "CharacterVisual.h"
+#include "BossHealthHud.h"
 #include "CombatEffects.h"
 #include "CombatKeys.h"
 #include "CombatVitals.h"
@@ -969,11 +970,19 @@ inline void Key(unsigned char key, bool down)
 
 inline void Update(float dt)
 {
-    if (paused || !speaker.empty() || shopOpen)
+    if (paused)
     {
         return;
     }
     Performance::Scope scope("cpu.new_town.update_ms");
+    clockTime += dt;
+    PlayerForm::UpdateEffect(dt);
+    messageTime -= dt;
+    levelUpTime -= dt;
+    if (!speaker.empty() || shopOpen)
+    {
+        return;
+    }
     if (arenaFadeTime > 0)
     {
         arenaFadeTime = (std::max)(0.f, arenaFadeTime - dt);
@@ -985,10 +994,6 @@ inline void Update(float dt)
         }
         return;
     }
-    clockTime += dt;
-    PlayerForm::UpdateEffect(dt);
-    messageTime -= dt;
-    levelUpTime -= dt;
     if (combat.Dead())
     {
         return;
@@ -1820,16 +1825,10 @@ inline void Draw()
         !combat.enemies.empty())
     {
         const auto& boss = combat.enemies.front();
-        const float ratio = (std::max)(0.f, boss.health / boss.enhancedBossMaxHealth);
-        Quad(Screen(450, 155), Screen(830, 155), Screen(830, 168), Screen(450, 168),
-             {.15f, .14f, .22f});
-        Quad(Screen(450, 155), Screen(450 + 380 * ratio, 155),
-             Screen(450 + 380 * ratio, 168), Screen(450, 168), {.93f, .36f, .58f});
-        const Point bossLabel = Screen(505, 147);
-        graphics->Text(bossLabel.x, bossLabel.y,
-                       parkStep == ParkStep::FightCarousel
-                           ? "악몽의 회전목마" : "관측소의 악몽", 16 * Scale(),
-                       1, .82f, .86f);
+        BossHealthHud::Draw(*graphics, screenWidth, screenHeight,
+                            parkStep == ParkStep::FightCarousel
+                                ? "악몽의 회전목마" : "관측소의 악몽",
+                            boss.health, boss.enhancedBossMaxHealth);
     }
     CombatVitals::Draw(*graphics, screenWidth, screenHeight, combat.health, combat.mana,
                        encounter.progress);

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "BossHealthHud.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -737,6 +738,12 @@ void DrawHud()
                           std::to_string(int(PlayerActions::AttackManaCost)), 18);
         Text(874, 125, "[K] 별빛 폭발 · 주변 · 마나 10", 17, objectiveColor);
         Text(874, 157, "[L] 별빛 낙하 · 전방 · 마나 8", 17, objectiveColor);
+    }
+    if (quest.step == QuestStep::Boss && !combat.enemies.empty())
+    {
+        const auto& boss = combat.enemies.front();
+        BossHealthHud::Draw(*graphics, width, height, "골목 · 그림자 포식자",
+                            boss.health, 160.f);
     }
 
     Panel(20, 748, 1240, 34, {.055f, .058f, .10f, .94f});
