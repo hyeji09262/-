@@ -11,7 +11,7 @@ constexpr int LandWidth = Width;
 constexpr int TownCount = 3;
 constexpr int ResidentsPerTown = 10;
 constexpr int WildPopulation = 50;
-constexpr float WalkSpeed = 3.5f;
+constexpr float WalkSpeed = 4.f;
 constexpr float RespawnSeconds = 3.f;
 
 constexpr float TownCenterY(int town)

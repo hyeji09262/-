@@ -11,7 +11,8 @@ SNAPSHOT = ROOT / "runtime" / "world_monitor.json"
 COMMAND = SNAPSHOT.with_name("world_monitor_command.txt")
 MAX_BYTES = 2 * 1024 * 1024
 QUESTS = {"prologue", "main1", "main2", "mia", "park", "after_park",
-          "subway", "after_subway", "new_town", "cloud_quest2", "after_cloud"}
+          "subway", "after_subway", "new_town", "cloud_quest2", "after_cloud",
+          "amusement_park", "park_boss", "after_amusement"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -31,7 +32,7 @@ class Handler(BaseHTTPRequestHandler):
             if str(request["session_id"]) != str(state.get("session_id")) or time.time() * 1000 - state["timestamp_ms"] > 5000:
                 raise ValueError("실행 중인 게임과 연결한 뒤 다시 시도하세요.")
             action, value = request["action"], request["value"]
-            if action == "level" and type(value) is int and 1 <= value <= 30:
+            if action == "level" and type(value) is int and 1 <= value <= 35:
                 pass
             elif action == "gold" and type(value) is int and 0 <= value <= 1_000_000:
                 pass

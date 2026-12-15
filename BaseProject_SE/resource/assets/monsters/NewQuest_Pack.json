@@ -1,0 +1,866 @@
+[
+  {
+    "id": "NightmareCarousel_Boss",
+    "role": "boss",
+    "theme": "amusement_park",
+    "special_clips": [
+      "Carousel_Spin",
+      "Nightmare_Pulse",
+      "Summon"
+    ],
+    "clips": [
+      {
+        "clip": "Idle",
+        "frames": [
+          1,
+          61
+        ]
+      },
+      {
+        "clip": "Walk",
+        "frames": [
+          1,
+          31
+        ]
+      },
+      {
+        "clip": "Run",
+        "frames": [
+          1,
+          21
+        ]
+      },
+      {
+        "clip": "Jump_Start",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Jump_Air",
+        "frames": [
+          1,
+          25
+        ]
+      },
+      {
+        "clip": "Jump_Land",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Turn_Left_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Right_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Neutral",
+        "frames": [
+          1,
+          3
+        ]
+      },
+      {
+        "clip": "Attack",
+        "frames": [
+          1,
+          37
+        ]
+      },
+      {
+        "clip": "Hit",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Death",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Carousel_Spin",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Nightmare_Pulse",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Summon",
+        "frames": [
+          1,
+          49
+        ]
+      }
+    ],
+    "fps": 30,
+    "skin_weights_checked": true,
+    "sampled_matrices_finite": true
+  },
+  {
+    "id": "ObsidianGolem_Boss",
+    "role": "boss",
+    "theme": "generic",
+    "special_clips": [
+      "Ground_Slam",
+      "Crystal_Burst",
+      "Guard"
+    ],
+    "clips": [
+      {
+        "clip": "Idle",
+        "frames": [
+          1,
+          61
+        ]
+      },
+      {
+        "clip": "Walk",
+        "frames": [
+          1,
+          31
+        ]
+      },
+      {
+        "clip": "Run",
+        "frames": [
+          1,
+          21
+        ]
+      },
+      {
+        "clip": "Jump_Start",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Jump_Air",
+        "frames": [
+          1,
+          25
+        ]
+      },
+      {
+        "clip": "Jump_Land",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Turn_Left_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Right_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Neutral",
+        "frames": [
+          1,
+          3
+        ]
+      },
+      {
+        "clip": "Attack",
+        "frames": [
+          1,
+          37
+        ]
+      },
+      {
+        "clip": "Hit",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Death",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Ground_Slam",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Crystal_Burst",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Guard",
+        "frames": [
+          1,
+          49
+        ]
+      }
+    ],
+    "fps": 30,
+    "skin_weights_checked": true,
+    "sampled_matrices_finite": true
+  },
+  {
+    "id": "BalloonImp",
+    "role": "mob",
+    "theme": "amusement_park",
+    "special_clips": [
+      "Air_Puff"
+    ],
+    "clips": [
+      {
+        "clip": "Idle",
+        "frames": [
+          1,
+          61
+        ]
+      },
+      {
+        "clip": "Walk",
+        "frames": [
+          1,
+          31
+        ]
+      },
+      {
+        "clip": "Run",
+        "frames": [
+          1,
+          21
+        ]
+      },
+      {
+        "clip": "Jump_Start",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Jump_Air",
+        "frames": [
+          1,
+          25
+        ]
+      },
+      {
+        "clip": "Jump_Land",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Turn_Left_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Right_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Neutral",
+        "frames": [
+          1,
+          3
+        ]
+      },
+      {
+        "clip": "Attack",
+        "frames": [
+          1,
+          37
+        ]
+      },
+      {
+        "clip": "Hit",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Death",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Air_Puff",
+        "frames": [
+          1,
+          49
+        ]
+      }
+    ],
+    "fps": 30,
+    "skin_weights_checked": true,
+    "sampled_matrices_finite": true
+  },
+  {
+    "id": "TicketMimic",
+    "role": "mob",
+    "theme": "amusement_park",
+    "special_clips": [
+      "Ticket_Bite"
+    ],
+    "clips": [
+      {
+        "clip": "Idle",
+        "frames": [
+          1,
+          61
+        ]
+      },
+      {
+        "clip": "Walk",
+        "frames": [
+          1,
+          31
+        ]
+      },
+      {
+        "clip": "Run",
+        "frames": [
+          1,
+          21
+        ]
+      },
+      {
+        "clip": "Jump_Start",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Jump_Air",
+        "frames": [
+          1,
+          25
+        ]
+      },
+      {
+        "clip": "Jump_Land",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Turn_Left_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Right_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Neutral",
+        "frames": [
+          1,
+          3
+        ]
+      },
+      {
+        "clip": "Attack",
+        "frames": [
+          1,
+          37
+        ]
+      },
+      {
+        "clip": "Hit",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Death",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Ticket_Bite",
+        "frames": [
+          1,
+          49
+        ]
+      }
+    ],
+    "fps": 30,
+    "skin_weights_checked": true,
+    "sampled_matrices_finite": true
+  },
+  {
+    "id": "ClockworkPuppet",
+    "role": "mob",
+    "theme": "amusement_park",
+    "special_clips": [
+      "Windup_Strike"
+    ],
+    "clips": [
+      {
+        "clip": "Idle",
+        "frames": [
+          1,
+          61
+        ]
+      },
+      {
+        "clip": "Walk",
+        "frames": [
+          1,
+          31
+        ]
+      },
+      {
+        "clip": "Run",
+        "frames": [
+          1,
+          21
+        ]
+      },
+      {
+        "clip": "Jump_Start",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Jump_Air",
+        "frames": [
+          1,
+          25
+        ]
+      },
+      {
+        "clip": "Jump_Land",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Turn_Left_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Right_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Neutral",
+        "frames": [
+          1,
+          3
+        ]
+      },
+      {
+        "clip": "Attack",
+        "frames": [
+          1,
+          37
+        ]
+      },
+      {
+        "clip": "Hit",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Death",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Windup_Strike",
+        "frames": [
+          1,
+          49
+        ]
+      }
+    ],
+    "fps": 30,
+    "skin_weights_checked": true,
+    "sampled_matrices_finite": true
+  },
+  {
+    "id": "CrystalBeetle",
+    "role": "mob",
+    "theme": "generic",
+    "special_clips": [
+      "Shell_Guard"
+    ],
+    "clips": [
+      {
+        "clip": "Idle",
+        "frames": [
+          1,
+          61
+        ]
+      },
+      {
+        "clip": "Walk",
+        "frames": [
+          1,
+          31
+        ]
+      },
+      {
+        "clip": "Run",
+        "frames": [
+          1,
+          21
+        ]
+      },
+      {
+        "clip": "Jump_Start",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Jump_Air",
+        "frames": [
+          1,
+          25
+        ]
+      },
+      {
+        "clip": "Jump_Land",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Turn_Left_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Right_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Neutral",
+        "frames": [
+          1,
+          3
+        ]
+      },
+      {
+        "clip": "Attack",
+        "frames": [
+          1,
+          37
+        ]
+      },
+      {
+        "clip": "Hit",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Death",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Shell_Guard",
+        "frames": [
+          1,
+          49
+        ]
+      }
+    ],
+    "fps": 30,
+    "skin_weights_checked": true,
+    "sampled_matrices_finite": true
+  },
+  {
+    "id": "ShadowHound",
+    "role": "mob",
+    "theme": "generic",
+    "special_clips": [
+      "Pounce"
+    ],
+    "clips": [
+      {
+        "clip": "Idle",
+        "frames": [
+          1,
+          61
+        ]
+      },
+      {
+        "clip": "Walk",
+        "frames": [
+          1,
+          31
+        ]
+      },
+      {
+        "clip": "Run",
+        "frames": [
+          1,
+          21
+        ]
+      },
+      {
+        "clip": "Jump_Start",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Jump_Air",
+        "frames": [
+          1,
+          25
+        ]
+      },
+      {
+        "clip": "Jump_Land",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Turn_Left_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Right_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Neutral",
+        "frames": [
+          1,
+          3
+        ]
+      },
+      {
+        "clip": "Attack",
+        "frames": [
+          1,
+          37
+        ]
+      },
+      {
+        "clip": "Hit",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Death",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Pounce",
+        "frames": [
+          1,
+          49
+        ]
+      }
+    ],
+    "fps": 30,
+    "skin_weights_checked": true,
+    "sampled_matrices_finite": true
+  },
+  {
+    "id": "RuneWisp",
+    "role": "mob",
+    "theme": "generic",
+    "special_clips": [
+      "Rune_Bolt"
+    ],
+    "clips": [
+      {
+        "clip": "Idle",
+        "frames": [
+          1,
+          61
+        ]
+      },
+      {
+        "clip": "Walk",
+        "frames": [
+          1,
+          31
+        ]
+      },
+      {
+        "clip": "Run",
+        "frames": [
+          1,
+          21
+        ]
+      },
+      {
+        "clip": "Jump_Start",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Jump_Air",
+        "frames": [
+          1,
+          25
+        ]
+      },
+      {
+        "clip": "Jump_Land",
+        "frames": [
+          1,
+          13
+        ]
+      },
+      {
+        "clip": "Turn_Left_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Right_90",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Turn_Neutral",
+        "frames": [
+          1,
+          3
+        ]
+      },
+      {
+        "clip": "Attack",
+        "frames": [
+          1,
+          37
+        ]
+      },
+      {
+        "clip": "Hit",
+        "frames": [
+          1,
+          19
+        ]
+      },
+      {
+        "clip": "Death",
+        "frames": [
+          1,
+          49
+        ]
+      },
+      {
+        "clip": "Rune_Bolt",
+        "frames": [
+          1,
+          49
+        ]
+      }
+    ],
+    "fps": 30,
+    "skin_weights_checked": true,
+    "sampled_matrices_finite": true
+  }
+]

@@ -88,9 +88,17 @@ void OpenWorld()
     CaptureGrowth();
     if (activeScene == GameScene::Subway)
     {
+        Tutorial::newTownTicket = SubwayQuest::TicketOwned();
         QuestTwo::StoreParkProgress(SubwayQuest::Progress(), false);
-        Tutorial::chapterFiveComplete =
-            Tutorial::chapterFiveComplete || SubwayQuest::Completed();
+        if (SubwayQuest::Completed())
+        {
+            if (!Tutorial::chapterFiveComplete)
+            {
+                Tutorial::chapterFiveReported = false;
+            }
+            Tutorial::chapterFiveComplete = true;
+            Tutorial::miaQuest = Tutorial::MiaQuest::Complete;
+        }
     }
     if (Tutorial::recoveryShop)
     {
@@ -311,8 +319,9 @@ bool SetMonitorQuest(const std::string& target)
     int stage = -1;
     const char* choices[] = {"prologue", "main1", "main2", "mia", "park",
                              "after_park", "subway", "after_subway", "new_town",
-                             "cloud_quest2", "after_cloud"};
-    for (int i = 0; i < 11; ++i)
+                             "cloud_quest2", "after_cloud", "amusement_park",
+                             "park_boss", "after_amusement"};
+    for (int i = 0; i < 14; ++i)
     {
         if (target == choices[i])
         {
@@ -342,18 +351,23 @@ bool SetMonitorQuest(const std::string& target)
                                   Rpg::SubwayQuestExperience,
                               Rpg::AlleyQuestExperience + Rpg::SchoolQuestExperience +
                                   Rpg::MiaQuestExperience + Rpg::ParkQuestExperience +
-                                  Rpg::SubwayQuestExperience + 25,
+                                  Rpg::SubwayQuestExperience + 100,
                               Rpg::AlleyQuestExperience + Rpg::SchoolQuestExperience +
                                   Rpg::MiaQuestExperience + Rpg::ParkQuestExperience +
-                                  Rpg::SubwayQuestExperience + 25 + 45 + 15};
+                                  Rpg::SubwayQuestExperience + 100 + 140 + 120,
+                              540, 540 + Rpg::CloudParkVisitorsExperience,
+                              540 + Rpg::CloudParkVisitorsExperience +
+                                  Rpg::CloudParkCoreExperience +
+                                  Rpg::CloudParkReportExperience};
     progress.totalExperience = milestones[stage];
-    progress.coins = stage >= 10 ? 810 : stage >= 9 ? 660 : stage >= 8 ? 580
+    progress.coins = stage >= 13 ? 1060 : stage >= 10 ? 810 : stage >= 9 ? 660
+                     : stage >= 8 ? 580
                      : stage >= 7 ? 680 : stage >= 5 ? 430
                      : stage >= 3 ? 250 : stage >= 2 ? 100 : 0;
-    progress.potions = stage >= 9 ? 8 : stage >= 3 ? 7 : 5;
+    progress.potions = stage >= 13 ? 10 : stage >= 9 ? 8 : stage >= 3 ? 7 : 5;
     progress.manaPotions = stage >= 10 ? 9 : stage >= 3 ? 7 : 5;
-    progress.crystals = stage >= 10 ? 2 : stage >= 7 ? 1 : 0;
-    progress.skillPoints = stage >= 10 ? 1 : 0;
+    progress.crystals = stage >= 13 ? 3 : stage >= 10 ? 2 : stage >= 7 ? 1 : 0;
+    progress.skillPoints = stage >= 13 ? 2 : stage >= 10 ? 1 : 0;
     progress.learnedMagic = 0;
     progress.Recalculate();
     Tutorial::LeaveBuilding();
@@ -441,6 +455,10 @@ bool SetMonitorQuest(const std::string& target)
     {
         Tutorial::miaQuest = Tutorial::MiaQuest::Complete;
         NewTown::Open(*g_Renderer, Tutorial::VisualModels(), progress);
+        if (stage >= 11)
+        {
+            NewTown::SetParkMonitorStep(stage - 11);
+        }
         activeScene = GameScene::NewTown;
     }
     else
@@ -538,7 +556,7 @@ void ProcessMonitorCommand()
         const std::string objective = activeScene == GameScene::Subway
                                           ? SubwayQuest::MonitorSnapshot().objective
                                       : activeScene == GameScene::NewTown
-                                          ? NewTown::Objective()
+                                          ? NewTown::MonitorObjective()
                                       : activeScene == GameScene::World
                                           ? Tutorial::MonitorSnapshot().objective
                                           : "게임 화면의 노란 목표를 확인하세요.";
@@ -701,6 +719,8 @@ void Tick(double now)
             }
             else if (request == Tutorial::SubwaySceneRequest)
             {
+                SubwayQuest::ConfigureTravel(Tutorial::chapterFiveReported,
+                                             Tutorial::newTownTicket);
                 Rpg::Progress progress = Tutorial::worldGrowth;
                 QuestTwo::ShopProgress(progress);
                 CaptureGrowth();
@@ -725,7 +745,7 @@ void Tick(double now)
                 CaptureGrowth();
                 LevelOne::SyncGrowth(Tutorial::worldGrowth);
                 ApplyRestock(GameScene::Hunting);
-                LevelOne::Resume(true);
+                LevelOne::ResumeFromVillage();
                 activeScene = GameScene::Hunting;
                 glfwSetWindowTitle(window, "마법소녀 - 별빛 숲 사냥터");
             }
@@ -742,7 +762,26 @@ void Tick(double now)
         {
             if (LevelOne::Defeated())
             {
-                OpenRecoveryWorld(GameScene::Hunting, LevelOne::Progress());
+                if (LevelOne::IsCloudHunt())
+                {
+                    CaptureGrowth();
+                    NewTown::Open(*g_Renderer, Tutorial::VisualModels(), LevelOne::Progress());
+                    NewTown::ReturnFromHunting();
+                    activeScene = GameScene::NewTown;
+                    glfwSetWindowTitle(window, "마법소녀 - 구름 마을");
+                }
+                else
+                {
+                    OpenRecoveryWorld(GameScene::Hunting, LevelOne::Progress());
+                }
+            }
+            else if (LevelOne::IsCloudHunt())
+            {
+                CaptureGrowth();
+                NewTown::Open(*g_Renderer, Tutorial::VisualModels(), LevelOne::Progress());
+                NewTown::ReturnFromHunting();
+                activeScene = GameScene::NewTown;
+                glfwSetWindowTitle(window, "마법소녀 - 구름 마을");
             }
             else
             {
@@ -776,7 +815,17 @@ void Tick(double now)
     else if (activeScene == GameScene::Subway)
     {
         SubwayQuest::Update(dt);
-        if (SubwayQuest::ConsumeExit())
+        if (SubwayQuest::ConsumeTravel())
+        {
+            CaptureGrowth();
+            Tutorial::newTownTicket = SubwayQuest::TicketOwned();
+            const Rpg::Progress progress = SubwayQuest::Progress();
+            SubwayQuest::Pause();
+            NewTown::Open(*g_Renderer, Tutorial::VisualModels(), progress);
+            activeScene = GameScene::NewTown;
+            glfwSetWindowTitle(window, "마법소녀 - 구름 마을");
+        }
+        else if (SubwayQuest::ConsumeExit())
         {
             if (SubwayQuest::Defeated())
             {
@@ -786,6 +835,7 @@ void Tick(double now)
             {
                 OpenWorld();
                 const auto& station = CoastalWorld::Buildings()[5];
+                Tutorial::LeaveBuilding();
                 Tutorial::player = {CoastalWorld::DoorX(station),
                                     CoastalWorld::DoorY(station) + 1.f};
                 Tutorial::Say(Tutorial::MiaQuestObjective());
@@ -795,7 +845,17 @@ void Tick(double now)
     else if (activeScene == GameScene::NewTown)
     {
         NewTown::Update(dt);
-        if (NewTown::ConsumeExit())
+        if (NewTown::ConsumeHuntingRequest())
+        {
+            CaptureGrowth();
+            LevelOne::SyncGrowth(NewTown::Progress());
+            LevelOne::Restock(NewTown::Progress());
+            LevelOne::ResumeFromCloud();
+            NewTown::Pause();
+            activeScene = GameScene::Hunting;
+            glfwSetWindowTitle(window, "마법소녀 - 구름 숲 사냥터");
+        }
+        else if (NewTown::ConsumeExit())
         {
             OpenWorld();
             Tutorial::LeaveBuilding();

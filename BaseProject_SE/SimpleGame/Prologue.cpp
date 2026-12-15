@@ -1,5 +1,4 @@
 #include "stdafx.h"
-#include "MagicalTheme.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -143,16 +142,6 @@ void Quad(Point a, Point b, Point c, Point d, Color color)
 
 void Panel(float x, float y, float w, float h, Color color)
 {
-    if (color.r < .25f && color.g < .25f && color.b < .30f && color.a > .9f &&
-        w > 100 && h > 30 && h < 800)
-    {
-        const float scale = Scale();
-        const float left = (width - 1280 * scale) * .5f + x * scale;
-        const float top = (height - 800 * scale) * .5f + y * scale;
-        MagicalTheme::Panel(*graphics, left, top, w * scale, h * scale, scale);
-        return;
-    }
-
     const float s = Scale();
     const float ox = (width - 1280 * s) * .5f, oy = (height - 800 * s) * .5f;
     Quad({ox + x * s, oy + y * s}, {ox + (x + w) * s, oy + y * s},
@@ -161,8 +150,6 @@ void Panel(float x, float y, float w, float h, Color color)
 
 void Text(float x, float y, const std::string& value, float size = 20, Color color = paper)
 {
-    color = {MagicalTheme::TextR, MagicalTheme::TextG, MagicalTheme::TextB, color.a};
-
     const float s = Scale();
     graphics->Text((width - 1280 * s) * .5f + x * s, (height - 800 * s) * .5f + y * s, value,
                    size * s, color.r, color.g, color.b, color.a);
@@ -682,10 +669,10 @@ void StatusBar(float x, float y, const std::string& label, float value, float ma
 void DialoguePanel(const std::string& speaker, const std::string& message,
                    const char* prompt = "[E] 다음 / 확인")
 {
-    Panel(200, 430, 1010, 190, {.05f, .06f, .12f, .98f});
-    Panel(200, 430, 5, 190, pink);
+    Panel(200, 430, 1010, 190, {.055f, .058f, .10f, .94f});
+    Panel(200, 430, 5, 190, {1.f, .76f, .39f});
     Panel(225, 450, 230, 38, {.05f, .06f, .12f, 1});
-    Text(240, 477, speaker, 23, pink);
+    Text(240, 477, speaker, 21, {1.f, .76f, .39f});
     DialogueText(230, 522, message);
     Text(985, 600, prompt, 18, {.99f, .82f, .35f});
 }
@@ -693,30 +680,32 @@ void DialoguePanel(const std::string& speaker, const std::string& message,
 void DrawHud()
 {
     Performance::Scope scope("cpu.story.hud_ms");
-    const Color objectiveColor{.99f, .82f, .35f};
+    const Color objectiveColor{1.f, .76f, .39f};
     const bool magicAvailable = quest.CanFight() && !EndingSchool();
-    Panel(22, 20, 810, 164, {.08f, .10f, .18f, .94f});
-    Panel(22, 20, 4, 164, objectiveColor);
-    Text(42, 53,
+    Panel(20, 20, 730, 118, {.055f, .058f, .10f, .94f});
+    Panel(20, 20, 4, 118, objectiveColor);
+    Text(38, 49,
          quest.epilogueComplete ? "1장 완료 · 다음 날 학교"
          : quest.active         ? "1장 · 연락이 끊긴 친구"
          : story.IsHome()       ? "프롤로그 · 평범한 아침"
                                 : "프롤로그 · 학교의 소문",
-         25, pink);
-    Text(42, 87,
+         23, objectiveColor);
+    Text(38, 81,
          quest.epilogueComplete ? "[E]로 학교에 숨어든 것 시작/이어하기"
          : quest.active         ? quest.Current().text
                                 : story.Objective(),
-         19, objectiveColor);
+         18, objectiveColor);
     if (quest.active)
     {
-        Text(42, 121, "레벨 " + std::to_string(quest.progress.stats.level) + " · 경험치 " +
+        Text(38, 114, "레벨 " + std::to_string(quest.progress.stats.level) + " · 경험치 " +
                           std::to_string(quest.progress.ExperienceInLevel()) + "/" +
                           std::to_string(Rpg::Progress::RequiredExperience(
                               quest.progress.stats.level)) + " · 골드 " +
-                          std::to_string(quest.progress.coins), 17);
-        Panel(22, 212, 152, 354, {.06f, .08f, .15f, .96f});
-        StatusBar(55, 231, "체력", combat.health, float(quest.progress.stats.maxHealth), pink);
+                          std::to_string(quest.progress.coins), 16,
+             {.90f, .92f, .96f});
+        Panel(22, 212, 152, 354, {.055f, .058f, .10f, .96f});
+        StatusBar(55, 231, "체력", combat.health, float(quest.progress.stats.maxHealth),
+                  {.95f, .40f, .58f});
         StatusBar(119, 231, "마나", combat.mana, float(quest.progress.stats.maxMana),
                   {.52f, .65f, .98f});
         const std::string healthPotions = "[U] " + std::to_string(quest.progress.potions) + "개";
@@ -725,11 +714,8 @@ void DrawHud()
              560, healthPotions, 15);
         Text(130 - graphics->MeasureText(manaPotions, 15 * Scale()) / (2 * Scale()),
              560, manaPotions, 15);
-        Text(540, 121,
-             "[U] 물약 " + std::to_string(quest.progress.potions) + "  ·  검은 조각 " +
-                 std::to_string(quest.fragments),
-             16);
-        Text(42, 165, magicAvailable ? "별빛 마법소녀" : "평범한 학생 · 전투 비활성", 15, pink);
+        Text(540, 114, "검은 조각 " + std::to_string(quest.fragments), 16,
+             {.90f, .92f, .96f});
         if (quest.step == QuestStep::Shadows)
         {
             Text(290, 165, "그림자 처치 " + std::to_string(quest.defeated) + " / 3", 17,
@@ -738,32 +724,28 @@ void DrawHud()
     }
     else
     {
-        Text(42, 121, "레벨 " + std::to_string(quest.progress.stats.level) + " · 골드 " +
-                          std::to_string(quest.progress.coins), 17);
-        Text(42, 165, "평범한 학생 · 아직 마법이나 전투 능력이 없습니다", 15,
-             {.70f, .77f, .86f});
+        Text(38, 114, "레벨 " + std::to_string(quest.progress.stats.level) + " · 골드 " +
+                          std::to_string(quest.progress.coins) +
+                          " · 평범한 학생 · 전투 비활성", 16, {.90f, .92f, .96f});
     }
 
     if (magicAvailable)
     {
-        Panel(852, 20, 406, 164, {.08f, .10f, .18f, .94f});
-        Text(874, 53, "별빛 마법", 23, pink);
+        Panel(852, 20, 406, 164, {.055f, .058f, .10f, .94f});
+        Text(874, 53, "별빛 마법", 23, objectiveColor);
         Text(874, 86, "[J] 기본 공격 · 마나 " +
                           std::to_string(int(PlayerActions::AttackManaCost)), 18);
-        Text(874, 125, "[K] 별빛 폭발 · 주변 · 마나 10", 17, pink);
-        Text(874, 157, "[L] 별빛 낙하 · 전방 · 마나 8", 17, pink);
+        Text(874, 125, "[K] 별빛 폭발 · 주변 · 마나 10", 17, objectiveColor);
+        Text(874, 157, "[L] 별빛 낙하 · 전방 · 마나 8", 17, objectiveColor);
     }
 
-    Panel(22, 710, 1236, 76, {.08f, .10f, .18f, .94f});
-    Text(42, 740,
+    Panel(20, 748, 1240, 34, {.055f, .058f, .10f, .94f});
+    Text(36, 772,
          magicAvailable
-             ? "WASD 이동 · Space 점프 · J 공격 · K/L 스킬 · U/I 물약 · E 대화"
+             ? "WASD 이동 · Shift 달리기 · Space 점프 · J 공격 · K/L 스킬 · "
+               "U/I 물약 · E 상호작용 · F 루미"
              : "WASD 이동 · Shift 달리기 · Space 점프 · E 상호작용",
-         18);
-    Text(
-        42, 769,
-        "방향키 카메라 · ESC 메뉴",
-        15, pink);
+         17, objectiveColor);
 
     if (story.IsHome() && time < 7 && !story.dialogueOpen)
     {
@@ -1385,7 +1367,8 @@ void Update(float dt)
         {
             // Screen-direction input converted into world axes, independently of the camera.
             const bool running = RunHeld();
-            const float speed = (running ? 5.0f : 2.8f) * dt / (length * 1.41421356f);
+            const float speed = (running ? GameInput::SprintSpeed : GameInput::WalkSpeed) *
+                                dt / (length * 1.41421356f);
             Point next = {player.x + (horizontal + vertical) * speed,
                           player.y + (vertical - horizontal) * speed};
             const Point before = player;

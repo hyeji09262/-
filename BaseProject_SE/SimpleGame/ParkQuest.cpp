@@ -380,12 +380,15 @@ void DrawTarget(Point target, float height, const char* title, const char* promp
 
 void DrawHud()
 {
-    Panel(22, 20, 800, 121, Ink);
-    Text(44, 56, "4장 · 공원의 검은 흔적", 25, Pink);
-    Text(600, 56, "레벨 " + std::to_string(encounter.progress.stats.level) + " · 골드 " +
-                       std::to_string(encounter.progress.coins), 17, Gold);
-    Text(44, 91, Objective(), 19, Gold);
-    Text(44, 121, "E 상호작용 · J 마법 · K 별빛 폭발 (10) · L 별빛 낙하 (8) · F 루미", 16, Gold);
+    Panel(20, 20, 730, 118, {.055f, .058f, .10f, .94f});
+    Panel(20, 20, 4, 118, {1.f, .76f, .39f});
+    Text(38, 49, "4장 · 공원의 검은 흔적", 23, {1.f, .76f, .39f});
+    Text(38, 81, Objective(), 18, {1.f, .76f, .39f});
+    Text(38, 114,
+         "레벨 " + std::to_string(encounter.progress.stats.level) + " · 경험치 " +
+             std::to_string(encounter.progress.ExperienceInLevel()) + " · 골드 " +
+             std::to_string(encounter.progress.coins),
+         16, {.90f, .92f, .96f});
     CombatVitals::Draw(*graphics, screenWidth, screenHeight, combat.health, combat.mana,
                        encounter.progress);
     if (step == Step::FightFlower)
@@ -411,6 +414,11 @@ void DrawHud()
             Text(385, 449, "[M] 마을로 돌아가기 · 물약 정비", 18, Gold);
         }
     }
+    Panel(20, 748, 1240, 34, {.055f, .058f, .10f, .94f});
+    Text(36, 772,
+         "WASD 이동 · Shift 달리기 · Space 점프 · J 공격 · K/L 스킬 · "
+         "U/I 물약 · E 상호작용 · T 변신 · F 루미",
+         17, {1.f, .76f, .39f});
 }
 } // namespace
 
@@ -534,7 +542,7 @@ void Update(float dt)
         const Point before = player;
         facing = {(horizontal + vertical) / (length * 1.41421356f),
                   (vertical - horizontal) / (length * 1.41421356f)};
-        MainQuest::Combat::Move(player, facing, (GameInput::SprintHeld() ? 5.f : 3.f) * dt,
+        MainQuest::Combat::Move(player, facing, GameInput::MovementSpeed() * dt,
                                 Walkable);
         moving = Distance(before, player) > .001f;
         walkFrame += dt * 9.f;

@@ -52,6 +52,20 @@ constexpr std::array<HuntingRoom, 6> Rooms{{
     {20, 4, "마도서", {30.5f, 28.5f}},
     {25, 8, "등불 도깨비", {37.5f, 28.5f}},
 }};
+constexpr std::array<HuntingRoom, 6> CloudRooms{{
+    {10, 2, "수정 딱정벌레", {23.5f, 18.5f}},
+    {15, 3, "그림자 사냥개", {30.5f, 18.5f}},
+    {20, 8, "룬 도깨비", {37.5f, 18.5f}},
+    {25, 1, "풍선 임프", {23.5f, 28.5f}},
+    {30, 5, "티켓 미믹", {30.5f, 28.5f}},
+    {35, 7, "태엽 인형", {37.5f, 28.5f}},
+}};
+bool cloudHunt = false;
+
+const auto& ActiveRooms()
+{
+    return cloudHunt ? CloudRooms : Rooms;
+}
 int activeRoom = -1;
 constexpr size_t EnemiesPerRoom = 12;
 constexpr float EnemySpawnSpacing = 4.5f;
@@ -72,6 +86,7 @@ struct Enemy
     Position home;
     Position wanderTarget;
     int kind = 0;
+    int parkAsset = -1;
     int level = 1;
     int health = 24;
     int maxHealth = 24;
@@ -259,7 +274,7 @@ void FloatText(Position p, const std::string& text, Color color, bool damage = f
 
 void ScaleEnemy(Enemy& enemy)
 {
-    enemy.level = Rooms[activeRoom].level;
+    enemy.level = ActiveRooms()[activeRoom].level;
     const int tier = activeRoom;
     enemy.maxHealth = 24 + (enemy.level - 1) * 11 + tier * tier * 3;
 }
@@ -298,7 +313,8 @@ void NewMap(int room = -1)
 
     if (activeRoom < 0)
     {
-        Notify("별빛 숲 캠프 · 노란 포탈 앞에서 E를 누르면 사냥터에 입장합니다.");
+        Notify(cloudHunt ? "구름 숲 캠프 · 노란 포탈 앞에서 E를 누르세요."
+                         : "별빛 숲 캠프 · 노란 포탈 앞에서 E를 누르면 사냥터에 입장합니다.");
         return;
     }
     spawnLocations = map.SpawnLocations();
@@ -320,7 +336,11 @@ void NewMap(int room = -1)
 
         Enemy enemy;
         enemy.position = enemy.home = enemy.wanderTarget = p;
-        enemy.kind = Rooms[activeRoom].kind;
+        enemy.kind = ActiveRooms()[activeRoom].kind;
+        if (cloudHunt && activeRoom >= 3)
+        {
+            enemy.parkAsset = activeRoom - 2;
+        }
         ScaleEnemy(enemy);
         enemy.health = enemy.maxHealth;
         enemies.push_back(enemy);
@@ -330,7 +350,7 @@ void NewMap(int room = -1)
         }
     }
     navigation = map.Distances(player);
-    Notify(std::string(Rooms[activeRoom].name) + " 사냥터 · 몬스터 처치로 경험치를 얻습니다.");
+    Notify(std::string(ActiveRooms()[activeRoom].name) + " 사냥터 · 몬스터 처치로 경험치를 얻습니다.");
 }
 
 bool LineOfSight(Position a, Position b)
@@ -740,7 +760,13 @@ void UpdateEnemies(float dt)
             Position before = enemy.position;
             map.Move(enemy.position, {(target.x - enemy.position.x) / distance * speed * dt,
                                       (target.y - enemy.position.y) / distance * speed * dt});
-            if (map.Safe(enemy.position))
+            const bool overlapsMonster = cloudHunt &&
+                std::any_of(enemies.begin(), enemies.end(), [&enemy](const Enemy& other)
+                            {
+                                return &other != &enemy && other.health > 0 &&
+                                       Distance(enemy.position, other.position) < .85f;
+                            });
+            if (map.Safe(enemy.position) || overlapsMonster)
             {
                 enemy.position = before;
             }
@@ -963,7 +989,7 @@ void DrawMap()
             if (Visible(screen, 0))
             {
                 const bool ready = Distance(player, {world.x, world.y}) < ExitRange;
-                const char* label = activeRoom < 0 ? (ready ? "별빛 마을로 [E]" : "마을 연결 입구")
+                const char* label = activeRoom < 0 ? (ready ? (cloudHunt ? "구름 마을로 [E]" : "별빛 마을로 [E]") : "마을 연결 입구")
                                                     : (ready ? "캠프로 돌아가기 [E]" : "입구 · 캠프행");
                 graphics->Nameplate(screen.x * screenWidth / 1280, screen.y * screenHeight / 800,
                                     label, 17.f * screenHeight / 800, 0, 0, 0, true);
@@ -974,12 +1000,12 @@ void DrawMap()
     {
         for (size_t i = 0; i < Rooms.size(); ++i)
         {
-            const auto& room = Rooms[i];
+            const auto& room = ActiveRooms()[i];
             const std::string id = "room/portal/" + std::to_string(i);
             auto& portal = scene.Place(id, {room.portal.x, room.portal.y}, Game::RenderLayer::Shadow,
                                        [i](const Game::Actor&, const Game::Transform& world)
                                        {
-                                           const bool unlocked = progress.stats.level >= Rooms[i].level;
+                                           const bool unlocked = progress.stats.level >= ActiveRooms()[i].level;
                                            Diamond(Project({world.x, world.y}), 19, 11,
                                                    unlocked ? gold : Color{.48f, .50f, .56f, 1.f});
                                        },
@@ -987,7 +1013,7 @@ void DrawMap()
             scene.Place(id + "/label", {0, 0, 38}, Game::RenderLayer::Overlay,
                         [i](const Game::Actor&, const Game::Transform& world)
                         {
-                            const auto& area = Rooms[i];
+                            const auto& area = ActiveRooms()[i];
                             const auto p = Project({world.x, world.y}, world.z);
                             const bool unlocked = progress.stats.level >= area.level;
                             const std::string label = "Lv." + std::to_string(area.level) + " " +
@@ -1181,11 +1207,41 @@ void DrawActors()
             continue;
         }
         std::string name = "enemy/" + std::to_string(i);
-        PlaceModel(name,
-                   MonsterAnimation::FacingModel(enemy.kind, enemy.animation * .25f,
-                                                 enemy.attackMotion, enemy.facing.x,
-                                                 enemy.facing.y),
-                   {enemy.position.x, enemy.position.y}, &dynamic);
+        if (cloudHunt && activeRoom >= 0 && (activeRoom < 3 || enemy.parkAsset >= 0))
+        {
+            const bool parkMonster = enemy.parkAsset >= 0;
+            const int asset = parkMonster ? enemy.parkAsset : activeRoom + 1;
+            const size_t frame = enemy.attackMotion > 0
+                ? 6 + (std::min)(size_t(5), static_cast<size_t>(
+                    (std::max)(0.f, MonsterAnimation::Duration - enemy.attackMotion) * 7.5f))
+                : static_cast<size_t>(enemy.animation * 3.f) % 6;
+            scene.Place(name, {enemy.position.x, enemy.position.y}, Game::RenderLayer::World,
+                        [asset, frame, enemy, parkMonster](const Game::Actor&,
+                                                           const Game::Transform& world)
+                        {
+                            const auto& mesh = parkMonster
+                                ? models.GetParkMonster(asset, frame, enemy.facing.x,
+                                                        enemy.facing.y)
+                                : models.GetCloudMonster(asset, frame, enemy.facing.x,
+                                                         enemy.facing.y);
+                            const Position screen = Project({world.x, world.y}, world.z);
+                            if (!mesh.empty() && Visible(screen, 140.f))
+                            {
+                                graphics->DrawModel(mesh, screen.x * screenWidth / 1280.f,
+                                                    screen.y * screenHeight / 800.f,
+                                                    screenWidth / 1280.f,
+                                                    screenHeight / 800.f);
+                            }
+                        }, &dynamic);
+        }
+        else
+        {
+            PlaceModel(name,
+                       MonsterAnimation::FacingModel(enemy.kind, enemy.animation * .25f,
+                                                     enemy.attackMotion, enemy.facing.x,
+                                                     enemy.facing.y),
+                       {enemy.position.x, enemy.position.y}, &dynamic);
+        }
         PlaceModel(name + "/shadow", ModelId::Shadow, {}, scene.Find(name), false,
                    Game::RenderLayer::Shadow);
         if (enemy.attackMotion > MonsterAnimation::ImpactRemaining)
@@ -1292,8 +1348,8 @@ void DrawActors()
 void DrawHud()
 {
     Box(18, 18, 820, 136, panel);
-    Text(35, 48, activeRoom < 0 ? "별빛 숲 · 사냥터 포탈"
-                                : std::string(Rooms[activeRoom].name) + " 사냥터",
+    Text(35, 48, activeRoom < 0 ? (cloudHunt ? "구름 숲 · 사냥터 포탈" : "별빛 숲 · 사냥터 포탈")
+                                : std::string(ActiveRooms()[activeRoom].name) + " 사냥터",
          gold, 25);
     char line[320];
     sprintf_s(line, "레벨 %d   공격력 %d   방어력 %d", progress.stats.level, progress.stats.attack,
@@ -1366,7 +1422,7 @@ void DrawHud()
     Diamond({1045 + exit.x * unit, 31 + exit.y * unit}, 4, 4, white);
     if (activeRoom < 0)
     {
-        for (const auto& room : Rooms)
+        for (const auto& room : ActiveRooms())
         {
             Diamond({1045 + room.portal.x * unit, 31 + room.portal.y * unit}, 3, 3,
                     progress.stats.level >= room.level ? gold : Color{.48f, .50f, .56f, 1.f});
@@ -1381,7 +1437,16 @@ void DrawHud()
         Position s = Project(enemy.position, 50);
         if (enemy.health > 0 && Distance(player, enemy.position) < 7 && Visible(s))
         {
-            sprintf_s(line, "레벨 %d %s", enemy.level, MonsterAnimation::Name(enemy.kind));
+            static constexpr const char* cloudNames[]{"수정 딱정벌레", "그림자 사냥개",
+                                                       "룬 도깨비"};
+            static constexpr const char* parkNames[]{"풍선 임프", "티켓 미믹",
+                                                      "태엽 인형"};
+            const char* enemyName = enemy.parkAsset >= 0
+                                        ? parkNames[enemy.parkAsset - 1]
+                                    : cloudHunt && activeRoom < 3
+                                        ? cloudNames[activeRoom]
+                                        : MonsterAnimation::Name(enemy.kind);
+            sprintf_s(line, "레벨 %d %s", enemy.level, enemyName);
             Text(s.x - 45, s.y, line, white, 13);
             Box(s.x - 25, s.y + 5, 50, 4, panel);
             Box(s.x - 25, s.y + 5, 50.f * enemy.health / enemy.maxHealth, 4, {.9f, .27f, .35f, 1});
@@ -1444,7 +1509,7 @@ void DrawHud()
     {
         Box(0, 0, 1280, 800, {.02f, .025f, .04f, .78f});
         Box(270, 250, 740, 275, panel);
-        Text(307, 298, "별빛 숲 메뉴", gold, 26);
+        Text(307, 298, cloudHunt ? "구름 숲 메뉴" : "별빛 숲 메뉴", gold, 26);
         Text(307, 347, "ESC: 계속하기   |   N: 새로운 랜덤 맵");
         Text(307, 391, "새 맵에서도 경험치와 소지품은 유지됩니다.", teal);
         Text(307, 427, "단, 바닥에 남은 전리품과 몬스터 배치는 초기화됩니다.", white, 16);
@@ -1471,8 +1536,8 @@ WorldMonitor::Scene MonitorSnapshot()
 {
     WorldMonitor::Scene snapshot;
     snapshot.id = "hunting";
-    snapshot.name = activeRoom < 0 ? "별빛 숲 · 사냥터 포탈"
-                                   : std::string(Rooms[activeRoom].name) + " 사냥터";
+    snapshot.name = activeRoom < 0 ? (cloudHunt ? "구름 숲 · 사냥터 포탈" : "별빛 숲 · 사냥터 포탈")
+                                   : std::string(ActiveRooms()[activeRoom].name) + " 사냥터";
     snapshot.paused = paused;
     snapshot.objective = activeRoom < 0 ? "레벨에 맞는 포탈 선택"
                                         : "몬스터 사냥 · 경험치 획득";
@@ -1481,7 +1546,9 @@ WorldMonitor::Scene MonitorSnapshot()
         enemy.health > 0 ? ++snapshot.mobsAlive : ++snapshot.mobsDead;
     }
     snapshot.towns.push_back(
-        {"hunting_camp", "별빛 숲 사냥 지역", "안전 거점과 야생 구역 공존", {}});
+        {cloudHunt ? "cloud_hunting_camp" : "hunting_camp",
+         cloudHunt ? "구름 숲 사냥 지역" : "별빛 숲 사냥 지역",
+         "안전 거점과 야생 구역 공존", {}});
     return snapshot;
 }
 
@@ -1512,6 +1579,25 @@ void Resume(bool fromVillage)
         player = {entrance.x, entrance.y - 1.f};
         actions.height = actions.velocity = 0;
     }
+}
+
+void ResumeFromCloud()
+{
+    cloudHunt = true;
+    NewMap();
+    Resume(true);
+}
+
+void ResumeFromVillage()
+{
+    cloudHunt = false;
+    NewMap();
+    Resume(true);
+}
+
+bool IsCloudHunt()
+{
+    return cloudHunt;
 }
 
 bool ConsumeWorldRequest()
@@ -1608,7 +1694,7 @@ void Key(unsigned char key, bool down)
         {
             for (size_t i = 0; i < Rooms.size(); ++i)
             {
-                const auto& room = Rooms[i];
+                const auto& room = ActiveRooms()[i];
                 if (Distance(player, room.portal) >= PortalRange)
                 {
                     continue;
@@ -1628,7 +1714,7 @@ void Key(unsigned char key, bool down)
         {
             if (activeRoom >= 0)
             {
-                const Position entrance = Rooms[activeRoom].portal;
+                const Position entrance = ActiveRooms()[activeRoom].portal;
                 NewMap();
                 const float inward = entrance.y < map.camp.y ? 1.2f : -1.2f;
                 player = {entrance.x, entrance.y + inward};
@@ -1697,8 +1783,7 @@ void Update(float dt)
     if (length > 0)
     {
         facing = {dx / length, dy / length};
-        const bool running = GameInput::SprintHeld();
-        const float speed = running ? 6.f : 3.5f;
+        const float speed = GameInput::MovementSpeed();
         map.Move(player, {facing.x * speed * dt, facing.y * speed * dt});
     }
     moving = Distance(before, player) > .001f;

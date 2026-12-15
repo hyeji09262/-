@@ -115,7 +115,30 @@ void PrimitiveModels::Initialize()
     Triangle(fire, -8, -9, 0, -38, 7, -9, {.97f, .47f, .18f, 1});
     Triangle(fire, -4, -9, 7, -30, 12, -9, {.99f, .68f, .22f, 1});
     Triangle(fire, -3, -9, 1, -26, 5, -9, {1.f, .88f, .48f, 1});
-    LoadConductor();
+    LoadDirectionalPack(L"runtime\\subway_boss.bin", 3, m_ConductorModels);
+    constexpr std::array<const wchar_t*, 4> cloudPacks{
+        L"runtime\\ObsidianGolem_Boss.bin", L"runtime\\CrystalBeetle.bin",
+        L"runtime\\ShadowHound.bin", L"runtime\\RuneWisp.bin"};
+    for (size_t i = 0; i < cloudPacks.size(); ++i)
+    {
+        LoadDirectionalPack(cloudPacks[i], 12, m_CloudMonsters[i]);
+    }
+    constexpr std::array<const wchar_t*, 4> parkMonsters{
+        L"runtime\\NightmareCarousel_Boss.bin", L"runtime\\BalloonImp.bin",
+        L"runtime\\TicketMimic.bin", L"runtime\\ClockworkPuppet.bin"};
+    for (size_t i = 0; i < parkMonsters.size(); ++i)
+    {
+        LoadDirectionalPack(parkMonsters[i], 12, m_ParkMonsters[i]);
+    }
+    constexpr std::array<const wchar_t*, 7> parkPacks{
+        L"runtime\\Park_Entrance.bin", L"runtime\\Park_TicketBooth.bin",
+        L"runtime\\Park_FerrisWheel.bin", L"runtime\\Park_TeaCups.bin",
+        L"runtime\\Park_PopcornCart.bin", L"runtime\\Park_Bench.bin",
+        L"runtime\\Park_Lamp.bin"};
+    for (size_t i = 0; i < parkPacks.size(); ++i)
+    {
+        LoadDirectionalPack(parkPacks[i], i == 2 || i == 3 ? 16 : 1, m_ParkProps[i]);
+    }
     m_Initialized = true;
 }
 
@@ -177,17 +200,55 @@ const std::vector<Renderer::ModelVertex>& PrimitiveModels::GetConductorBoss(floa
     return mesh.empty() ? GetFacing(ModelId::ShadowEater, x, y) : mesh;
 }
 
-bool PrimitiveModels::LoadConductor()
+const std::vector<Renderer::ModelVertex>& PrimitiveModels::GetCloudMonster(
+    int kind, size_t frame, float x, float y) const
 {
-    Performance::Scope scope("cpu.assets.conductor_load_ms");
-    const auto path = RuntimeFiles::ResourcePath(L"runtime\\subway_boss.bin");
+    if (kind < 0 || static_cast<size_t>(kind) >= m_CloudMonsters.size() ||
+        frame >= m_CloudMonsters[kind].size())
+    {
+        static const Mesh empty;
+        return empty;
+    }
+    return m_CloudMonsters[kind][frame][CharacterVisual::FacingSector(x, y)];
+}
+
+const std::vector<Renderer::ModelVertex>& PrimitiveModels::GetParkProp(
+    int kind, float x, float y, size_t frame) const
+{
+    static const Mesh empty;
+    if (kind < 0 || static_cast<size_t>(kind) >= m_ParkProps.size() ||
+        m_ParkProps[kind].empty())
+    {
+        return empty;
+    }
+    return m_ParkProps[kind][frame % m_ParkProps[kind].size()]
+                      [CharacterVisual::FacingSector(x, y)];
+}
+
+const std::vector<Renderer::ModelVertex>& PrimitiveModels::GetParkMonster(
+    int kind, size_t frame, float x, float y) const
+{
+    static const Mesh empty;
+    if (kind < 0 || static_cast<size_t>(kind) >= m_ParkMonsters.size() ||
+        frame >= m_ParkMonsters[kind].size())
+    {
+        return empty;
+    }
+    return m_ParkMonsters[kind][frame][CharacterVisual::FacingSector(x, y)];
+}
+
+bool PrimitiveModels::LoadDirectionalPack(const wchar_t* resource, size_t frames,
+                                          DirectionalPack& output)
+{
+    Performance::Scope scope("cpu.assets.directional_pack_load_ms");
+    const auto path = RuntimeFiles::ResourcePath(resource);
     if (path.empty())
     {
         return false;
     }
     std::ifstream file(path.c_str(), std::ios::binary | std::ios::ate);
     const auto length = file.tellg();
-    if (!file || length < 24 || length > 16 * 1024 * 1024)
+    if (!file || length < 24 || length > 32 * 1024 * 1024)
     {
         return false;
     }
@@ -199,12 +260,12 @@ bool PrimitiveModels::LoadConductor()
     std::uint32_t count = 0, directions = 0;
     std::memcpy(&count, bytes.data() + 8, 4);
     std::memcpy(&directions, bytes.data() + 12, 4);
-    if (!file || std::memcmp(bytes.data(), "MGSBOSS1", 8) != 0 || count != 24 ||
+    if (!file || std::memcmp(bytes.data(), "MGSBOSS1", 8) != 0 || count != frames * 8 ||
         directions != 8 || Hash(2166136261u, bytes.data(), bytes.size() - 4) != expected)
     {
         return false;
     }
-    decltype(m_ConductorModels) candidate;
+    DirectionalPack candidate(frames);
     size_t offset = 16;
     for (auto& pose : candidate)
     {
@@ -244,8 +305,8 @@ bool PrimitiveModels::LoadConductor()
     {
         return false;
     }
-    m_ConductorModels = std::move(candidate);
-    Performance::Profiler::Get().Gauge("assets.conductor_pack_bytes", double(bytes.size()));
+    output = std::move(candidate);
+    Performance::Profiler::Get().Gauge("assets.directional_pack_bytes", double(bytes.size()));
     return true;
 }
 

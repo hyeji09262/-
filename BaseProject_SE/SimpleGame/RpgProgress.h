@@ -4,13 +4,16 @@
 
 namespace Rpg
 {
-constexpr int LevelCap = 30;
+constexpr int LevelCap = 35;
 constexpr std::int64_t ExperienceLimit = 1000000000;
-constexpr int AlleyQuestExperience = 10;
-constexpr int SchoolQuestExperience = 12;
-constexpr int MiaQuestExperience = 5;
-constexpr int ParkQuestExperience = 18;
-constexpr int SubwayQuestExperience = 55;
+constexpr int AlleyQuestExperience = 20;
+constexpr int SchoolQuestExperience = 30;
+constexpr int MiaQuestExperience = 55;
+constexpr int ParkQuestExperience = 45;
+constexpr int SubwayQuestExperience = 30;
+constexpr int CloudParkVisitorsExperience = 160;
+constexpr int CloudParkCoreExperience = 220;
+constexpr int CloudParkReportExperience = 160;
 
 struct Stats
 {

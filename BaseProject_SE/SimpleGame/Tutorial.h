@@ -604,6 +604,13 @@ inline void Key(unsigned char key, bool down)
     }
     if (paused)
         return;
+    if (key == CombatKeys::Transform && exploration && storyMagicUnlocked)
+    {
+        PlayerForm::Toggle();
+        Say(PlayerForm::Transformed() ? "별빛 마법소녀로 변신했습니다."
+                                       : "변신을 해제했습니다. [T]로 다시 변신할 수 있습니다.");
+        return;
+    }
     if (!exploration && key == CombatKeys::Retry && stage == 5)
     {
         Reset();
@@ -692,6 +699,7 @@ inline void Update(float dt)
     elapsed += dt;
     actions.Update(dt, mana, exploration ? float(worldGrowth.stats.maxMana) : 30.f);
     clockTime += dt;
+    PlayerForm::UpdateEffect(dt);
     attackCD -= dt;
     hurtCD -= dt;
     for (auto& spell : spells)
@@ -711,11 +719,8 @@ inline void Update(float dt)
     Vec old = player;
     if (len > 0)
     {
-        float speed = exploration ? CoastalWorld::WalkSpeed : upgrade == 2 ? 4.5f : 3.5f;
-        if (exploration && GameInput::SprintHeld())
-        {
-            speed = 5.f;
-        }
+        const bool upgradeBonus = !exploration && upgrade == 2 && !GameInput::SprintHeld();
+        const float speed = GameInput::MovementSpeed() + (upgradeBonus ? 1.f : 0.f);
         Move(player, {dx / len * speed * dt, dy / len * speed * dt});
         facingDirection = {dx / len, dy / len};
     }
@@ -975,8 +980,10 @@ inline void DrawHud()
     Text(38, 114,
          exploration && QuestTwo::NeedsPotionShop()
              ? "별빛 편의점에서 체력·마나 물약 구매 가능"
-         : exploration ? "레벨 " + std::to_string(worldGrowth.stats.level) + " · 골드 " +
-             std::to_string(worldGrowth.coins)
+         : exploration ? "레벨 " + std::to_string(worldGrowth.stats.level) + " · 경험치 " +
+             std::to_string(worldGrowth.ExperienceInLevel()) + " · 골드 " +
+             std::to_string(worldGrowth.coins) + " · 스킬 포인트 " +
+             std::to_string(worldGrowth.skillPoints)
                        : status,
          {.8f, .83f, .85f, 1}, 16);
     Box(22, 212, 152, 354, {ink.r, ink.g, ink.b, .96f});
@@ -1020,7 +1027,8 @@ inline void DrawHud()
     }
     Box(20, 748, 1240, 34, {ink.r, ink.g, ink.b, .94f});
     Text(36, 772,
-         "WASD 이동 · Shift 달리기 · Space 점프 · J 공격 · I 마나 · U 체력 · E 출입/대화",
+         "WASD 이동 · Shift 달리기 · Space 점프 · J 공격 · K/L 스킬 · "
+         "U/I 물약 · E 상호작용 · T 변신 · F 루미",
          gold, 17);
     int nearestNpcIndex = NearestNPC();
     if (interior < 0)

@@ -1095,18 +1095,17 @@ void Update(float dt)
     moving = false;
     if (length > 0)
     {
-        bool running = GameInput::SprintHeld();
         Point direction{(horizontal + vertical) / (length * 1.41421356f),
                         (vertical - horizontal) / (length * 1.41421356f)};
         Point before = player;
         facingDirection = direction;
-        MainQuest::Combat::Move(player, direction, (running ? 5.f : 2.8f) * dt, Walkable);
+        MainQuest::Combat::Move(player, direction, GameInput::MovementSpeed() * dt, Walkable);
         moving = Distance(before, player) > .0001f;
         if (horizontal != 0)
         {
             mirror = horizontal < 0;
         }
-        walkFrame += dt * (running ? 13 : 9);
+        walkFrame += dt * (GameInput::SprintHeld() ? 13.f : 9.f);
     }
     if (!awaitingHall)
     {

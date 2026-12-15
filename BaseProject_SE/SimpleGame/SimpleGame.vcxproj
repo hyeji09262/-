@@ -260,6 +260,18 @@
     <Error Condition="!Exists('$(ProjectDir)..\resource\runtime\school_models.bin')" Text="Missing resource/runtime/school_models.bin. Run the Blender resource/export_runtime_models.py exporter." />
     <MakeDir Directories="$(OutDir)resource\runtime" />
     <Copy SourceFiles="$(ProjectDir)..\resource\runtime\school_models.bin" DestinationFolder="$(OutDir)resource\runtime" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <CloudMonsterPack Include="$(ProjectDir)..\resource\runtime\ObsidianGolem_Boss.bin;$(ProjectDir)..\resource\runtime\CrystalBeetle.bin;$(ProjectDir)..\resource\runtime\ShadowHound.bin;$(ProjectDir)..\resource\runtime\RuneWisp.bin" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CloudMonsterPack)" DestinationFolder="$(OutDir)resource\runtime" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <ParkPropPack Include="$(ProjectDir)..\resource\runtime\Park_Entrance.bin;$(ProjectDir)..\resource\runtime\Park_TicketBooth.bin;$(ProjectDir)..\resource\runtime\Park_FerrisWheel.bin;$(ProjectDir)..\resource\runtime\Park_TeaCups.bin;$(ProjectDir)..\resource\runtime\Park_PopcornCart.bin;$(ProjectDir)..\resource\runtime\Park_Bench.bin;$(ProjectDir)..\resource\runtime\Park_Lamp.bin" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ParkPropPack)" DestinationFolder="$(OutDir)resource\runtime" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <ParkMonsterPack Include="$(ProjectDir)..\resource\runtime\NightmareCarousel_Boss.bin;$(ProjectDir)..\resource\runtime\BalloonImp.bin;$(ProjectDir)..\resource\runtime\TicketMimic.bin;$(ProjectDir)..\resource\runtime\ClockworkPuppet.bin" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ParkMonsterPack)" DestinationFolder="$(OutDir)resource\runtime" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="CopyKoreanFallbackFont" AfterTargets="Build">
     <ItemGroup>

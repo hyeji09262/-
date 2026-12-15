@@ -22,7 +22,7 @@ inline void Draw(Renderer& renderer, int width, int height, float health, float 
     const auto text = [&](float x, float y, const std::string& label, float size)
     {
         renderer.Text(offsetX + x * scale, offsetY + y * scale, label, size * scale,
-                      MagicalTheme::TextR, MagicalTheme::TextG, MagicalTheme::TextB, 1.f);
+                      1.f, .76f, .39f, 1.f);
     };
     const auto centeredText = [&](float centerX, float y, const std::string& label, float size)
     {
@@ -43,11 +43,10 @@ inline void Draw(Renderer& renderer, int width, int height, float health, float 
                                          std::to_string(count) + "개", 15);
     };
 
-    MagicalTheme::Panel(renderer, offsetX + 22 * scale, offsetY + 212 * scale,
-                        152 * scale, 354 * scale, scale);
+    panel(22, 212, 152, 354, .055f, .058f, .10f, .96f);
     meter(55, "체력", health, progress.stats.maxHealth, 'U', progress.potions,
-          .95f, .40f, .63f);
+          .95f, .40f, .58f);
     meter(119, "마나", mana, progress.stats.maxMana, 'I', progress.manaPotions,
-          .52f, .70f, 1.f);
+          .52f, .65f, .98f);
 }
 } // namespace CombatVitals

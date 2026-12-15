@@ -524,8 +524,83 @@
       "category": "monsters",
       "file": "monsters/BlackConductor_Boss.blend",
       "bytes": 5914302
+    },
+    {
+      "category": "monsters",
+      "file": "monsters/NightmareCarousel_Boss.blend",
+      "bytes": 4206721
+    },
+    {
+      "category": "monsters",
+      "file": "monsters/ObsidianGolem_Boss.blend",
+      "bytes": 3840308
+    },
+    {
+      "category": "monsters",
+      "file": "monsters/BalloonImp.blend",
+      "bytes": 3002672
+    },
+    {
+      "category": "monsters",
+      "file": "monsters/TicketMimic.blend",
+      "bytes": 3059051
+    },
+    {
+      "category": "monsters",
+      "file": "monsters/ClockworkPuppet.blend",
+      "bytes": 3108123
+    },
+    {
+      "category": "monsters",
+      "file": "monsters/CrystalBeetle.blend",
+      "bytes": 3053659
+    },
+    {
+      "category": "monsters",
+      "file": "monsters/ShadowHound.blend",
+      "bytes": 3077276
+    },
+    {
+      "category": "monsters",
+      "file": "monsters/RuneWisp.blend",
+      "bytes": 3046902
+    },
+    {
+      "category": "props",
+      "file": "props/amusement_park/Park_Entrance.blend",
+      "bytes": 388633
+    },
+    {
+      "category": "props",
+      "file": "props/amusement_park/Park_TicketBooth.blend",
+      "bytes": 357413
+    },
+    {
+      "category": "props",
+      "file": "props/amusement_park/Park_FerrisWheel.blend",
+      "bytes": 648234
+    },
+    {
+      "category": "props",
+      "file": "props/amusement_park/Park_TeaCups.blend",
+      "bytes": 642216
+    },
+    {
+      "category": "props",
+      "file": "props/amusement_park/Park_PopcornCart.blend",
+      "bytes": 444518
+    },
+    {
+      "category": "props",
+      "file": "props/amusement_park/Park_Bench.blend",
+      "bytes": 306533
+    },
+    {
+      "category": "props",
+      "file": "props/amusement_park/Park_Lamp.blend",
+      "bytes": 297501
     }
   ],
-  "packages": 105,
+  "packages": 120,
   "verified": true
 }

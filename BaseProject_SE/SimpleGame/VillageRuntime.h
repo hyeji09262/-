@@ -82,7 +82,7 @@ inline bool HuntingEntranceOpen()
 
 inline bool MiaQuestUnlocked()
 {
-    return exploration && (miaQuestShortcut || QuestTwo::Finished());
+    return exploration && (miaQuestShortcut || QuestTwo::Finished() || chapterFiveComplete);
 }
 
 inline bool IsMia(const TownPopulation::Staff& staff, int town)
@@ -122,8 +122,8 @@ inline const char* MiaQuestObjective()
     case MiaQuest::Complete:
         return chapterFiveComplete ? (chapterFiveReported
                                           ? newTownTicket
-                                                ? "별빛역 승차권 발매기에서 구름 마을로 이동하세요."
-                                                : "별빛역 승차권 발매기에서 새 마을행 티켓을 구매하세요."
+                                                ? "별빛역 안 역무원에게 구름 마을행 열차 탑승을 요청하세요."
+                                                : "별빛역 안 역무원에게 구름 마을행 티켓을 구매하세요."
                                           : "별빛 쇼핑몰의 미아에게 큰 검은 조각을 보여 주세요.")
                                    : "별빛역 입구에서 [E]로 들어가 마지막 열차를 조사하세요.";
     }
@@ -161,7 +161,8 @@ inline void TalkToMia()
         if (chapterFiveComplete)
         {
             chapterFiveReported = true;
-            Say("미아: 큰 조각과 레이나라… 이건 지구 전체의 악몽과 이어져 있어. 다음 정거장을 찾자.");
+            Say("미아: 큰 조각은 구름 마을 관측소와 연결되어 있어. "
+                "별빛역 안 역무원에게 100골드 티켓을 사고 다시 [E]를 눌러 탑승해.");
         }
         else
         {
@@ -340,8 +341,7 @@ inline bool BuildingInteraction()
                     Say("중앙공원 · 주민들의 쉼터입니다. 앞으로 이곳에서 마을 이야기가 이어집니다.");
                     return true;
                 }
-                if (int(i) == 5 && MiaQuestUnlocked() && miaQuest == MiaQuest::Complete &&
-                    !chapterFiveComplete)
+                if (int(i) == 5 && MiaQuestUnlocked() && miaQuest == MiaQuest::Complete)
                 {
                     sceneRequest = SubwaySceneRequest;
                     return true;

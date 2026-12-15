@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "SubwayQuest.h"
 
+#include "MagicalTheme.h"
+
 #include "CharacterVisual.h"
 #include "CombatVitals.h"
 #include "CombatEffects.h"
@@ -59,6 +61,15 @@ Step step = Step::MeetStaff;
 Point player = Exit, camera = Exit, facing{-.70710678f, -.70710678f};
 std::array<bool, 256> keys{};
 bool paused = false, exitRequested = false, summoned = false, moving = false;
+bool travelEnabled = false, ticketOwned = false, travelRequested = false;
+enum class StationMenu
+{
+    Closed,
+    Reception,
+    Destinations
+};
+
+StationMenu stationMenu = StationMenu::Closed;
 float clockTime = 0, walkFrame = 0, messageTime = 0;
 float lightningClock = 0, lightningWarning = 0, lightningFlash = 0;
 Point lightningTarget{}, lightningSecond{};
@@ -280,6 +291,7 @@ void BuildScene()
 
 void StartFight(bool boss)
 {
+    PlayerForm::Transformed() = true;
     encounter.active = true;
     encounter.step = boss ? MainQuest::Step::Boss : MainQuest::Step::Shadows;
     const float health = combat.health, mana = combat.mana;
@@ -345,7 +357,8 @@ const char* Objective()
     case Step::MeetReina:
         return "승강장에 나타난 레이나와 대화하세요.";
     case Step::Return:
-        return "별빛역 출구로 돌아가 미아에게 알리세요.";
+        return travelEnabled ? "역무원에게 [E]로 대화 · 구름역 티켓 구매 / 탑승"
+                             : "별빛역 출구로 돌아가 미아에게 알리세요.";
     }
     return "";
 }
@@ -354,6 +367,13 @@ void Interact()
 {
     if (combat.actions.height > 0)
     {
+        return;
+    }
+    if (step == Step::Return && travelEnabled && Distance(player, Staff) < InteractRange)
+    {
+        stationMenu = StationMenu::Reception;
+        moving = false;
+        keys.fill(false);
         return;
     }
     if (step == Step::Return && Distance(player, Exit) < InteractRange)
@@ -437,15 +457,16 @@ void DrawTarget(const std::string& id, Point target, float height, const char* t
 
 void DrawHud()
 {
-    Panel(22, 20, 800, 121, Ink);
-    Text(44, 56, "5장 · 마지막 열차", 25, Pink);
-    Text(600, 56, "레벨 " + std::to_string(encounter.progress.stats.level) + " · 골드 " +
-                       std::to_string(encounter.progress.coins), 17, Gold);
-    Text(44, 91, Objective(), 19, Gold);
-    Text(44, 121,
-         "조사 " + std::to_string(clueCount) +
-             "/3 · E 상호작용 · J 공격 · K/L 스킬 · U/I 물약 · F 루미",
-         16, Gold);
+    Panel(20, 20, 730, 118, {.055f, .058f, .10f, .94f});
+    Panel(20, 20, 4, 118, {1.f, .76f, .39f});
+    Text(38, 49, "5장 · 마지막 열차", 23, {1.f, .76f, .39f});
+    Text(38, 81, Objective(), 18, {1.f, .76f, .39f});
+    Text(38, 114,
+         "레벨 " + std::to_string(encounter.progress.stats.level) + " · 경험치 " +
+             std::to_string(encounter.progress.ExperienceInLevel()) + " · 골드 " +
+             std::to_string(encounter.progress.coins) + " · 조사 " +
+             std::to_string(clueCount) + "/3",
+         16, {.90f, .92f, .96f});
     CombatVitals::Draw(*graphics, screenWidth, screenHeight, combat.health, combat.mana,
                        encounter.progress);
     if (step == Step::FightConductor)
@@ -458,8 +479,8 @@ void DrawHud()
     }
     if (messageTime > 0)
     {
-        Panel(155, 680, 970, 62, Ink);
-        Text(180, 718, message, 19, Gold);
+        Panel(155, 680, 970, 62, {.055f, .058f, .10f, .94f});
+        Text(180, 718, message, 19, {1.f, .76f, .39f});
     }
     if (paused || combat.Dead())
     {
@@ -470,6 +491,34 @@ void DrawHud()
         {
             Text(385, 449, "[M] 마을로 돌아가기 · 물약 정비", 18, Gold);
         }
+    }
+    Panel(20, 748, 1240, 34, {.055f, .058f, .10f, .94f});
+    Text(36, 772,
+         "WASD 이동 · Shift 달리기 · Space 점프 · J 공격 · K/L 스킬 · "
+         "U/I 물약 · E 상호작용 · T 변신 · F 루미",
+         17, {1.f, .76f, .39f});
+}
+void DrawStationMenu()
+{
+    if (stationMenu == StationMenu::Closed)
+    {
+        return;
+    }
+    Panel(350, 240, 580, 300, {.055f, .058f, .10f, .94f});
+    Text(385, 285, "별빛역 · 역무원", 23, {1.f, .76f, .39f});
+    if (stationMenu == StationMenu::Reception)
+    {
+        Text(385, 345, "[1] 티켓 구매", 22, Gold);
+        Text(385, 395, "[2] 역 나가기", 22, Gold);
+        Text(385, 495, "[ESC] 대화 닫기", 18, Gold);
+    }
+    else
+    {
+        Text(385, 335, ticketOwned ? "[1] 구름역 · 티켓 보유 · 탑승"
+                                   : "[1] 구름역 · 100골드", 22, Gold);
+        Text(385, 385, "[2] ???", 22, Gold);
+        Text(385, 435, "[3] ???", 22, Gold);
+        Text(385, 495, "[ESC] 이전 메뉴", 18, Gold);
     }
 }
 } // namespace
@@ -501,6 +550,7 @@ void Open(Renderer& renderer, const Hunting::PrimitiveModels& assets, const Rpg:
     }
     paused = false;
     exitRequested = false;
+    stationMenu = StationMenu::Closed;
     keys.fill(false);
 }
 
@@ -512,6 +562,7 @@ void Resize(int width, int height)
 
 void Pause()
 {
+    stationMenu = StationMenu::Closed;
     paused = true;
     keys.fill(false);
 }
@@ -522,6 +573,65 @@ void Key(unsigned char key, bool down)
     keys[key] = down;
     if (!pressed)
     {
+        return;
+    }
+    if (key == CombatKeys::Transform && !paused && !combat.Dead())
+    {
+        if (Fighting())
+        {
+            Say("전투 중에는 변신을 해제할 수 없습니다.");
+        }
+        else
+        {
+            stationMenu = StationMenu::Closed;
+            PlayerForm::Toggle();
+            Say(PlayerForm::Transformed() ? "별빛 마법소녀로 변신했습니다."
+                                           : "변신을 해제했습니다. [T]로 다시 변신할 수 있습니다.");
+        }
+        return;
+    }
+    if (stationMenu != StationMenu::Closed)
+    {
+        if (key == 27)
+        {
+            stationMenu = stationMenu == StationMenu::Destinations
+                              ? StationMenu::Reception
+                              : StationMenu::Closed;
+        }
+        else if (stationMenu == StationMenu::Reception)
+        {
+            if (key == '1')
+            {
+                stationMenu = StationMenu::Destinations;
+            }
+            else if (key == '2')
+            {
+                stationMenu = StationMenu::Closed;
+                exitRequested = true;
+            }
+        }
+        else if (key == '1')
+        {
+            if (ticketOwned)
+            {
+                stationMenu = StationMenu::Closed;
+                travelRequested = true;
+            }
+            else if (encounter.progress.coins >= 100)
+            {
+                encounter.progress.coins -= 100;
+                ticketOwned = true;
+                Say("구름역 티켓 구매 완료 · [1]을 누르면 탑승합니다.");
+            }
+            else
+            {
+                Say("구름역 티켓은 100골드입니다. 골드가 부족합니다.");
+            }
+        }
+        else if (key == '2' || key == '3')
+        {
+            Say("아직 운행하지 않는 노선입니다.");
+        }
         return;
     }
     if (key == 27)
@@ -581,12 +691,13 @@ void Key(unsigned char key, bool down)
 
 void Update(float dt)
 {
-    if (paused || combat.Dead())
+    if (paused || combat.Dead() || stationMenu != StationMenu::Closed)
     {
         return;
     }
     Performance::Scope scope("cpu.subway.update_ms");
     clockTime += dt;
+    PlayerForm::UpdateEffect(dt);
     messageTime -= dt;
     const float horizontal = float(keys['d']) - float(keys['a']);
     const float vertical = float(keys['s']) - float(keys['w']);
@@ -597,7 +708,7 @@ void Update(float dt)
         const Point before = player;
         facing = {(horizontal + vertical) / (length * 1.41421356f),
                   (vertical - horizontal) / (length * 1.41421356f)};
-        MainQuest::Combat::Move(player, facing, (GameInput::SprintHeld() ? 5.f : 3.f) * dt,
+        MainQuest::Combat::Move(player, facing, GameInput::MovementSpeed() * dt,
                                 Walkable);
         moving = Distance(before, player) > .001f;
         walkFrame += dt * 9.f;
@@ -697,8 +808,11 @@ void Draw()
     Performance::Scope scope("cpu.subway.draw_ms");
     scene.BeginSync();
     const Point look = combat.cast > 0 ? combat.castDirection : facing;
-    const ModelId hero = static_cast<ModelId>(
-        CharacterVisual::FrameIndex(combat.cast, moving, walkFrame));
+    const ModelId hero = PlayerForm::Transformed()
+                             ? static_cast<ModelId>(
+                                   CharacterVisual::FrameIndex(combat.cast, moving, walkFrame))
+                             : static_cast<ModelId>(int(ModelId::StudentIdle) +
+                                                    (moving ? 1 + int(walkFrame) % 4 : 0));
     auto& heroActor = scene.Place("hero", {player.x, player.y, combat.actions.height}, RenderLayer::World,
                 [hero, look](const Actor&, const Transform& p)
                 {
@@ -707,6 +821,7 @@ void Draw()
     CombatEffects::Spells(scene, *graphics, combat, Scale(), Project);
     CombatEffects::DamagePopups(scene, *graphics, combat.damageNumbers, Scale(), Project);
     CombatEffects::Recovery(scene, *graphics, heroActor, combat.actions, 0.f, Scale(), Project);
+    CombatEffects::Transformation(scene, *graphics, heroActor, 0.f, Scale(), Project);
     const Point lumi = CompanionFollow::RightOf(player, look);
     auto& companion = scene.Place("lumi", {lumi.x, lumi.y, 27 + 4 * std::sin(clockTime * 3)},
                                   RenderLayer::World,
@@ -760,7 +875,14 @@ void Draw()
     else if (step == Step::MeetReina)
         DrawTarget("target/reina", Reina, 105, "목표 · 레이나", "레이나와 대화 [E]");
     else if (step == Step::Return)
+    {
         DrawTarget("target/exit", Exit, 48, "별빛역 출구", "마을로 돌아가기 [E]");
+        if (travelEnabled)
+        {
+            DrawTarget("target/ticket", Staff, 100, "구름 마을행 승차권",
+                       "역무원과 대화 [E]");
+        }
+    }
 
     if (step == Step::TakeFragment)
     {
@@ -905,6 +1027,7 @@ void Draw()
     scene.Place("hud", {}, RenderLayer::UserInterface, [](const Actor&, const Transform&)
                 {
                     DrawHud();
+                    DrawStationMenu();
                 });
     scene.EndSync();
     graphics->BeginWorld();
@@ -928,6 +1051,26 @@ bool ConsumeExit()
     return requested;
 }
 
+void ConfigureTravel(bool enabled, bool owned)
+{
+    stationMenu = StationMenu::Closed;
+    travelEnabled = enabled;
+    ticketOwned = owned;
+    travelRequested = false;
+}
+
+bool ConsumeTravel()
+{
+    const bool requested = travelRequested;
+    travelRequested = false;
+    return requested;
+}
+
+bool TicketOwned()
+{
+    return ticketOwned;
+}
+
 bool Defeated()
 {
     return combat.Dead();
@@ -942,6 +1085,7 @@ void Restock(int healthPotions, int manaPotions)
 
 void SetMonitorQuest(bool completed, const Rpg::Progress& progress)
 {
+    ConfigureTravel(false, false);
     encounter.progress = progress;
     encounter.active = true;
     step = completed ? Step::Return : Step::MeetStaff;

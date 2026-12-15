@@ -38,6 +38,7 @@ struct Enemy
     int phase = 0;
     int pattern = 0;
     bool boss = false;
+    bool carouselBoss = false;
     float enhancedBossMaxHealth = 0;
     bool bossAttackEnraged = false;
     float attackMotion = 0;
@@ -57,17 +58,20 @@ struct Enemy
     float BossRadius() const
     {
         const float radius = pattern == 2 ? 2.f : 2.4f;
-        return radius + (bossAttackEnraged ? .55f : EnhancedBoss() ? .3f : 0.f);
+        return radius + (bossAttackEnraged ? .55f : EnhancedBoss() ? .3f : 0.f) +
+               (carouselBoss ? .3f : 0.f);
     }
 
     float ChargeSpeed() const
     {
-        return bossAttackEnraged ? 12.f : EnhancedBoss() ? 10.f : 9.f;
+        return (bossAttackEnraged ? 12.f : EnhancedBoss() ? 10.f : 9.f) +
+               (carouselBoss ? 1.5f : 0.f);
     }
 
     float BossRecovery() const
     {
-        return bossAttackEnraged ? .7f : EnhancedBoss() ? .95f : 1.3f;
+        return carouselBoss ? (bossAttackEnraged ? .72f : 1.05f)
+                            : bossAttackEnraged ? .7f : EnhancedBoss() ? .95f : 1.3f;
     }
 };
 
@@ -114,6 +118,7 @@ class Combat
     bool castMirror = false;
     Point castDirection{.70710678f, -.70710678f};
     bool variedSkills = false;
+    bool distinctCloseRangeSkills = false;
     bool advanceQuestOnDefeat = true;
     std::vector<MonsterSkills::Projectile> hostileShots;
     std::vector<MonsterSkills::Poison> poisonZones;
@@ -172,6 +177,11 @@ class Combat
         if (enemy.health <= 0)
         {
             return;
+        }
+        if (enemy.carouselBoss)
+        {
+            // The carousel guards during its attacks and opens after each pattern.
+            damage *= enemy.phase == 3 ? 1.35f : .5f;
         }
         if (damageNumbers.size() < 64)
         {
@@ -433,9 +443,38 @@ class Combat
                 {
                     const auto skill = MonsterSkills::Get(enemy.kind);
                     const bool sight = ClearPath(enemy.position, player, walkable);
+                    if (distinctCloseRangeSkills && enemy.phase == 2)
+                    {
+                        Move(enemy.position, enemy.facing, 8.f * dt, walkable);
+                        if (Distance(enemy.position, player) < .95f)
+                        {
+                            HitPlayer(8.f);
+                            enemy.phase = 0;
+                        }
+                        else if (enemy.attackMotion <= .14f)
+                        {
+                            enemy.phase = 0;
+                        }
+                        MonsterAnimation::Advance(enemy.attackMotion, dt);
+                        continue;
+                    }
                     if (MonsterAnimation::Advance(enemy.attackMotion, dt))
                     {
-                        EnemySpell(enemy, quest.progress.stats.level, quest.progress.stats.defense);
+                        if (distinctCloseRangeSkills && skill.style == MonsterSkills::Style::Charge)
+                        {
+                            enemy.phase = 2;
+                        }
+                        else if (distinctCloseRangeSkills && skill.style == MonsterSkills::Style::Melee)
+                        {
+                            if (distance < 1.15f)
+                            {
+                                HitPlayer(6.f);
+                            }
+                        }
+                        else
+                        {
+                            EnemySpell(enemy, quest.progress.stats.level, quest.progress.stats.defense);
+                        }
                     }
                     if (enemy.attackMotion <= 0)
                     {
@@ -495,7 +534,9 @@ class Combat
                     enemy.facing = Direction(enemy.position, player);
                     enemy.phase = 1;
                     enemy.bossAttackEnraged = enemy.Enraged();
-                    enemy.timer = enemy.Enraged() ? .65f : enemy.EnhancedBoss() ? .85f : 1.1f;
+                    enemy.timer = enemy.carouselBoss ? (enemy.Enraged() ? .58f : .75f)
+                                  : enemy.Enraged() ? .65f
+                                  : enemy.EnhancedBoss() ? .85f : 1.1f;
                 }
             }
             else if (enemy.phase == 1 && enemy.timer <= 0)
@@ -514,7 +555,9 @@ class Combat
                         {
                             const Point direction = BossFanDirection(enemy.facing, ray);
                             hostileShots.push_back({{enemy.position.x, enemy.position.y},
-                                                    {direction.x, direction.y}, 14, nextShot++, 2.f});
+                                                    {direction.x, direction.y},
+                                                    enemy.carouselBoss ? 19 : 14,
+                                                    nextShot++, 2.f});
                         }
                     }
                     else
@@ -526,7 +569,8 @@ class Combat
                         if (Distance(player, enemy.pattern == 2 ? enemy.aim : enemy.position) <
                             enemy.BossRadius())
                         {
-                            HitPlayer(enemy.bossAttackEnraged ? 23.f
+                            HitPlayer(enemy.carouselBoss ? (enemy.bossAttackEnraged ? 27.f : 22.f)
+                                      : enemy.bossAttackEnraged ? 23.f
                                       : enemy.EnhancedBoss()      ? 19.f
                                                              : 15.f);
                         }
@@ -541,7 +585,9 @@ class Combat
                 Move(enemy.position, enemy.facing, enemy.ChargeSpeed() * dt, walkable);
                 if (Distance(player, enemy.position) < 1.2f)
                 {
-                    HitPlayer(enemy.bossAttackEnraged ? 19.f : enemy.EnhancedBoss() ? 16.f : 12.f);
+                    HitPlayer(enemy.carouselBoss ? (enemy.bossAttackEnraged ? 23.f : 19.f)
+                              : enemy.bossAttackEnraged ? 19.f
+                              : enemy.EnhancedBoss() ? 16.f : 12.f);
                 }
                 if (enemy.timer <= 0)
                 {

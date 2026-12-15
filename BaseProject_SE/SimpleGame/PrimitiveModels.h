@@ -497,6 +497,12 @@ class PrimitiveModels
     const std::vector<Renderer::ModelVertex>& GetYunaWalk(float elapsed) const;
     const std::vector<Renderer::ModelVertex>& GetParkBoss(float x, float y, bool attacking) const;
     const std::vector<Renderer::ModelVertex>& GetConductorBoss(float x, float y, int pose) const;
+    const std::vector<Renderer::ModelVertex>& GetCloudMonster(int kind, size_t frame,
+                                                             float x, float y) const;
+    const std::vector<Renderer::ModelVertex>& GetParkMonster(int kind, size_t frame,
+                                                            float x, float y) const;
+    const std::vector<Renderer::ModelVertex>& GetParkProp(int kind, float x, float y,
+                                                          size_t frame = 0) const;
 
   private:
     using Mesh = std::vector<Renderer::ModelVertex>;
@@ -505,11 +511,15 @@ class PrimitiveModels
     static constexpr size_t ParkBossFacingPose = LumiFacingPose + 1;
     static constexpr size_t YunaWalkPose = ParkBossFacingPose + 2;
     std::array<std::array<Mesh, 8>, YunaWalkPose + 1> m_FacingModels;
-    std::array<std::array<Mesh, 8>, 3> m_ConductorModels;
+    using DirectionalPack = std::vector<std::array<Mesh, 8>>;
+    DirectionalPack m_ConductorModels{3};
+    std::array<DirectionalPack, 4> m_CloudMonsters;
+    std::array<DirectionalPack, 4> m_ParkMonsters;
+    std::array<DirectionalPack, 7> m_ParkProps;
     bool m_Initialized = false;
     bool Load();
     bool LoadResource();
-    bool LoadConductor();
+    bool LoadDirectionalPack(const wchar_t* resource, size_t frames, DirectionalPack& output);
     bool Save() const;
     void Generate();
 };

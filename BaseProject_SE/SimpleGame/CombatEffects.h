@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PlayerActions.h"
+#include "CombatKeys.h"
 #include "Profiler.h"
 #include "Renderer.h"
 #include "SceneGraph.h"
@@ -72,6 +73,46 @@ void Recovery(Game::SceneGraph& scene, Renderer& renderer, Game::Actor& hero,
                         point.x += std::cos(angle) * 33 * scale;
                         point.y += (std::sin(angle) * 15 - (1.f - fade) * 38) * scale;
                         Spark(renderer, point, 5 * scale, 9 * scale, tint, fade);
+                    }
+                },
+                &hero);
+}
+
+template <typename Project>
+void Transformation(Game::SceneGraph& scene, Renderer& renderer, Game::Actor& hero,
+                    float elevation, float scale, Project project)
+{
+    const float remaining = PlayerForm::TransformEffectRemaining();
+    if (remaining <= 0)
+    {
+        return;
+    }
+
+    const float age = 1.f - remaining / PlayerForm::TransformEffectDuration;
+    const float fade = (std::min)(1.f, remaining / .22f);
+    const bool transforming = PlayerForm::Transformed();
+    scene.Place("hero/transformation", {0, 0, elevation + 38.f}, Game::RenderLayer::Overlay,
+                [&renderer, project, scale, age, fade, transforming](const Game::Actor&,
+                                                                      const Game::Transform& p)
+                {
+                    const auto center = project(p);
+                    const Color primary = transforming ? Color{1.f, .69f, .88f}
+                                                       : Color{.66f, .79f, 1.f};
+                    const Color secondary{1.f, .88f, .55f};
+                    const float flash = (std::max)(0.f, 1.f - age * 6.f);
+                    Spark(renderer, center, (9.f + flash * 20.f) * scale,
+                          (13.f + flash * 28.f) * scale, primary, flash * .85f);
+
+                    for (int i = 0; i < 12; ++i)
+                    {
+                        const float angle = i * .52359878f + age * 4.5f;
+                        const float radius = (18.f + age * 38.f) * scale;
+                        auto star = center;
+                        star.x += std::cos(angle) * radius;
+                        star.y += std::sin(angle) * radius * .55f - age * 30.f * scale;
+                        Spark(renderer, star, (i % 3 == 0 ? 6.f : 3.f) * scale,
+                              (i % 3 == 0 ? 11.f : 6.f) * scale,
+                              i % 2 == 0 ? primary : secondary, fade * (1.f - age * .2f));
                     }
                 },
                 &hero);

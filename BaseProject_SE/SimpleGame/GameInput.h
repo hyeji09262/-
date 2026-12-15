@@ -5,6 +5,9 @@
 
 namespace GameInput
 {
+constexpr float WalkSpeed = 4.f;
+constexpr float SprintSpeed = 6.f;
+
 inline unsigned char Character(int key)
 {
     if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z)
@@ -39,5 +42,10 @@ inline bool SprintHeld()
     return window && glfwGetWindowAttrib(window, GLFW_FOCUSED) &&
            (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
             glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS);
+}
+
+inline float MovementSpeed()
+{
+    return SprintHeld() ? SprintSpeed : WalkSpeed;
 }
 } // namespace GameInput

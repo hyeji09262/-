@@ -40,7 +40,7 @@ inline void Person(Vec p, Color cloak, bool wizard = false, int variant = 0)
     {
         s.y -= actions.height;
         int frame =
-            MagicUnlocked()
+            MagicUnlocked() && (!exploration || PlayerForm::Transformed())
                 ? CharacterVisual::FrameIndex(castPose, moving, walkCycle / 1.570796f)
                 : int(Hunting::ModelId::StudentIdle) + (moving ? 1 + int(walkCycle) % 4 : 0);
         const Vec look = castPose > 0 ? castDirection : facingDirection;
@@ -366,6 +366,14 @@ inline void DrawRecovery(Game::Actor& hero)
 {
     CombatEffects::Recovery(
         scene, *renderer, hero, actions, actions.height, (std::min)(width / 1280.f, height / 800.f),
+        [](const Game::Transform& world)
+        {
+            const Vec p = Project({world.x, world.y}, world.z);
+            return Vec{p.x * width / 1280, p.y * height / 800};
+        });
+    CombatEffects::Transformation(
+        scene, *renderer, hero, actions.height,
+        (std::min)(width / 1280.f, height / 800.f),
         [](const Game::Transform& world)
         {
             const Vec p = Project({world.x, world.y}, world.z);
